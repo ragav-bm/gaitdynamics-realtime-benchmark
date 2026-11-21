@@ -20,8 +20,8 @@ import yaml
 
 WORKSPACE = "/home/robolab-1/workspaces/gaitDynamics"
 REPO_DIR = os.path.join(WORKSPACE, "seminar_gaitdiffusion")
-SRC_DIR = os.path.join(WORKSPACE, "test_data", "uhlrich2023")
-OUT_DIR = os.path.join(WORKSPACE, "benchmark_dataset", "uhlrich2023_clean")
+SRC_DIR = os.path.join(WORKSPACE, "datasets", "original", "uhlrich2023")
+OUT_DIR = os.path.join(WORKSPACE, "datasets", "modified", "uhlrich2023_clean")
 
 sys.path.insert(0, REPO_DIR)
 from consts import OSIM_DOF_ALL, WEIGHT_KG_OVERWRITE

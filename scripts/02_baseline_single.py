@@ -19,7 +19,7 @@ import torch
 WORKSPACE = "/home/robolab-1/workspaces/gaitDynamics"
 REPO_DIR = os.path.join(WORKSPACE, "seminar_gaitdiffusion")
 EXAMPLE_DIR = os.path.join(REPO_DIR, "example_usage")
-UHLRICH_DIR = os.path.join(WORKSPACE, "test_data", "uhlrich2023")
+UHLRICH_DIR = os.path.join(WORKSPACE, "datasets", "original", "uhlrich2023")
 METRICS_DIR = os.path.join(WORKSPACE, "experiments", "results", "metrics")
 FIGURES_DIR = os.path.join(WORKSPACE, "experiments", "results", "figures")
 OUT_DIR = METRICS_DIR
