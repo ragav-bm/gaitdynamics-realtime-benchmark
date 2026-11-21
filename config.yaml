@@ -1,0 +1,38 @@
+# Central configuration for GaitDynamics evaluation experiments
+
+paths:
+  workspace: /home/robolab-1/workspaces/gaitDynamics
+  upstream_repo: /home/robolab-1/workspaces/gaitDynamics/seminar_gaitdiffusion
+  example_dir: /home/robolab-1/workspaces/gaitDynamics/seminar_gaitdiffusion/example_usage
+  raw_uhlrich_dir: /home/robolab-1/workspaces/gaitDynamics/test_data/uhlrich2023
+  clean_dataset_dir: /home/robolab-1/workspaces/gaitDynamics/benchmark_dataset/uhlrich2023_clean
+  metrics_dir: results/metrics
+  figures_dir: results/figures
+
+evaluation:
+  window_len: 150
+  stride: 50
+  sampling_rate_hz: 100
+  stance_threshold_n: 20.0
+  masked_knee_cols:
+    - knee_angle_r
+    - knee_angle_r_vel
+    - knee_angle_l
+    - knee_angle_l_vel
+
+thresholds:
+  healthy_walking_mdc_bw: 10.2
+  post_stroke_mdc_bw: 4.7
+  healthy_running_mdc_bw: 13.0
+  clinical_knee_rmse_deg: 5.0
+  velocity_bound_deg_s: 2000.0
+  biofeedback_latency_ms: 50.0
+  streaming_latency_ms: 150.0
+
+track1:
+  seeds: [0, 1, 2]
+  seed_check_seeds: [0, 1, 2, 3, 4]
+  sampling_steps: [50, 25, 15, 10, 5, 2, 1]
+  solvers: [ddim, dpm_solver_pp_2m]
+  latency_warmup_runs: 3
+  latency_timed_runs: 20

@@ -4,9 +4,9 @@ across all 60 in-distribution gait trials (30 walking + 30 walkingTS, 10 unseen 
 at 50 DDIM steps with bilateral knee masking.
 Standalone script — does NOT modify seminar_gaitdiffusion/ or benchmark_dataset/.
 """
+import importlib.util
 import json
 import os
-import random
 import sys
 import time
 
@@ -14,22 +14,25 @@ import numpy as np
 import pandas as pd
 import torch
 
-WORKSPACE = "/home/robolab-1/workspaces/gaitDynamics"
-sys.path.insert(0, os.path.join(WORKSPACE, "experiments"))
-import step6b_full_cohort_baseline as s6b
+EXP_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, EXP_ROOT)
+import utils
 
-CLEAN_DIR = s6b.CLEAN_DIR
-EXAMPLE_DIR = s6b.EXAMPLE_DIR
-OUT_DIR = s6b.OUT_DIR
-SEEDS = [0, 1, 2, 3, 4]
+spec = importlib.util.spec_from_file_location(
+    "baseline_cohort", os.path.join(EXP_ROOT, "scripts", "03_baseline_cohort.py")
+)
+s6b = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(s6b)
+
+CFG = utils.load_config()
+CLEAN_DIR = CFG["paths"]["clean_dataset_dir"]
+EXAMPLE_DIR = CFG["paths"]["example_dir"]
+OUT_DIR = CFG["paths"]["metrics_dir"]
+SEEDS = CFG["track1"]["seed_check_seeds"]
 
 
 def set_all_seeds(seed: int):
-    torch.manual_seed(seed)
-    if torch.cuda.is_available():
-        torch.cuda.manual_seed_all(seed)
-    np.random.seed(seed)
-    random.seed(seed)
+    utils.set_all_seeds(seed)
 
 
 def main():

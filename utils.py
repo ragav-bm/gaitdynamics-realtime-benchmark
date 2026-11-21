@@ -1,0 +1,189 @@
+"""Shared utilities for GaitDynamics evaluation scripts (zero edits to upstream repo)."""
+import os
+import random
+import sys
+import types
+
+import numpy as np
+import pandas as pd
+import torch
+import yaml
+
+EXP_ROOT = os.path.dirname(os.path.abspath(__file__))
+
+
+def load_config(config_path: str = None) -> dict:
+    path = config_path or os.path.join(EXP_ROOT, "config.yaml")
+    with open(path, "r") as f:
+        cfg = yaml.safe_load(f)
+    cfg["paths"]["metrics_dir"] = os.path.join(EXP_ROOT, cfg["paths"]["metrics_dir"])
+    cfg["paths"]["figures_dir"] = os.path.join(EXP_ROOT, cfg["paths"]["figures_dir"])
+    os.makedirs(cfg["paths"]["metrics_dir"], exist_ok=True)
+    os.makedirs(cfg["paths"]["figures_dir"], exist_ok=True)
+    return cfg
+
+
+def set_all_seeds(seed: int):
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+    np.random.seed(seed)
+    random.seed(seed)
+
+
+def load_gait_dynamics_module(example_dir: str):
+    """Load upstream example_usage/gait_dynamics.py without triggering usr_inputs()."""
+    gd_path = os.path.join(example_dir, "gait_dynamics.py")
+    with open(gd_path, "r") as f:
+        src = f.read()
+    marker = "\nopt = usr_inputs()"
+    assert marker in src, "Expected usr_inputs() entrypoint marker in gait_dynamics.py"
+    src_lib = src.split(marker)[0]
+
+    mod = types.ModuleType("gd_lib")
+    mod.__file__ = gd_path
+    exec(compile(src_lib, gd_path, "exec"), mod.__dict__)
+
+    # Pretrained checkpoints pickle Normalizer & MinMaxScaler under __main__
+    main_mod = sys.modules["__main__"]
+    main_mod.Normalizer = mod.Normalizer
+    main_mod.MinMaxScaler = mod.MinMaxScaler
+    return mod
+
+
+def read_mot(path: str):
+    in_deg = False
+    end_line = None
+    with open(path, "r", errors="replace") as f:
+        for idx, line in enumerate(f, 1):
+            if "inDegrees" in line and "yes" in line and "no" not in line:
+                in_deg = True
+            if "endheader" in line:
+                end_line = idx
+                break
+    df = pd.read_csv(path, sep="\t", skiprows=end_line)
+    df.columns = [c.strip() for c in df.columns]
+    df = df.loc[:, ~df.columns.str.startswith("Unnamed")]
+    return df, in_deg
+
+
+def preprocess_trial_to_model_tensor(gd, opt, normalizer, ik_df, in_deg, height_m, treadmill_speed=0.0):
+    """Same preprocessing as MotionDataset.load_addb, without dropping <152-frame trials."""
+    poses_df = ik_df.copy()
+    sampling_rate = round((poses_df.shape[0] - 1) / (poses_df["time"].iloc[-1] - poses_df["time"].iloc[0]))
+    angle_scale = (np.pi / 180.0) if in_deg else 1.0
+
+    poses_df = poses_df.astype(float)
+    col_list = list(poses_df.columns)
+    col_loc = [col_list.index(col) for col in gd.OSIM_DOF_ALL[:23]]
+    angle_col_loc = [
+        col_list.index(col)
+        for col in gd.OSIM_DOF_ALL[:23]
+        if col not in ["pelvis_tx", "pelvis_ty", "pelvis_tz"]
+    ]
+    poses_df.iloc[:, angle_col_loc] = poses_df.iloc[:, angle_col_loc] * angle_scale
+    poses = poses_df.values[:, col_loc]
+
+    states = np.concatenate([np.array(poses), np.zeros([poses_df.shape[0], 12])], axis=1)
+    states_aligned, rot_mat = gd.align_moving_direction(states, opt.osim_dof_columns)
+    if states_aligned is False:
+        rot_mat = torch.eye(3).float()
+    else:
+        states = states_aligned
+
+    states_df = pd.DataFrame(states, columns=opt.osim_dof_columns)
+    states_df, pos_vec = gd.convert_addb_state_to_model_input(states_df, opt.joints_3d, sampling_rate)
+
+    if sampling_rate != opt.target_sampling_rate:
+        states_resampled = gd.linear_resample_data(states_df.values, sampling_rate, opt.target_sampling_rate)
+        states_df = pd.DataFrame(states_resampled, columns=states_df.columns)
+
+    assert opt.model_states_column_names == list(states_df.columns)
+    converted = torch.tensor(states_df.values).float()
+
+    pelvis_pos_loc = [opt.model_states_column_names.index(c) for c in ["pelvis_tx", "pelvis_ty", "pelvis_tz"]]
+    body_center = gd.data_filter(converted[:, 0:3].numpy(), 10, opt.target_sampling_rate).astype(np.float32)
+    vel_from_t = np.diff(body_center, axis=0) * opt.target_sampling_rate
+    vel_from_t = np.concatenate([vel_from_t, vel_from_t[-1][None, :]], axis=0)
+    vel_from_t[:, 0] = vel_from_t[:, 0] + treadmill_speed
+    converted[:, pelvis_pos_loc] = torch.from_numpy(vel_from_t) / height_m
+
+    norm_pose = normalizer.normalize(converted).clone().detach().float()
+    return norm_pose, rot_mat, pos_vec
+
+
+def build_clean_windows(norm_pose, opt, col_loc_to_unmask, stride=50):
+    """Zero-stub windowing: mask=0 pad if L<150; overlapping + end-aligned [L-150:L] if L>=150."""
+    L, D = norm_pose.shape
+    W = opt.window_len
+    poses_list, masks_list, s_list, e_list = [], [], [], []
+    if L < W:
+        data_ = torch.zeros((W, D), dtype=torch.float32)
+        mask_ = torch.zeros((W, D), dtype=torch.float32)
+        data_[:L] = norm_pose
+        mask_[:L, col_loc_to_unmask] = 1.0
+        poses_list.append(data_)
+        masks_list.append(mask_)
+        s_list.append(0)
+        e_list.append(L)
+    else:
+        starts = list(range(0, L - W + 1, stride))
+        if starts[-1] != L - W:
+            starts.append(L - W)
+        for s in starts:
+            e = s + W
+            mask_ = torch.zeros((W, D), dtype=torch.float32)
+            mask_[:, col_loc_to_unmask] = 1.0
+            poses_list.append(norm_pose[s:e].clone())
+            masks_list.append(mask_)
+            s_list.append(s)
+            e_list.append(e)
+    return torch.stack(poses_list), torch.stack(masks_list), s_list, e_list
+
+
+def compute_metrics(pred_df, ik_gt_df, grf_gt_df, weight_kg, stance_thd_n=20.0):
+    bw_n = weight_kg * 9.81
+    L = min(len(pred_df), len(ik_gt_df), len(grf_gt_df))
+    m = {}
+
+    for side in ["r", "l"]:
+        for axis in ["vx", "vy", "vz"]:
+            col = f"calcn_{side}_force_{axis}"
+            p = pred_df[col].values[:L]
+            g = grf_gt_df[col].values[:L]
+            m[f"{side}_{axis}_mae_bw"] = float(np.mean(np.abs(p - g)) / bw_n * 100.0)
+            m[f"{side}_{axis}_corr"] = (
+                float(np.corrcoef(p, g)[0, 1]) if (np.std(p) > 1e-6 and np.std(g) > 1e-6) else np.nan
+            )
+
+        p_vy = pred_df[f"calcn_{side}_force_vy"].values[:L]
+        g_vy = grf_gt_df[f"calcn_{side}_force_vy"].values[:L]
+        stance = g_vy > stance_thd_n
+        swing = ~stance
+        m[f"{side}_vy_stance_mae_bw"] = (
+            float(np.mean(np.abs(p_vy[stance] - g_vy[stance])) / bw_n * 100.0) if stance.any() else np.nan
+        )
+        m[f"{side}_vy_peak_err_bw"] = float(abs(np.max(p_vy) - np.max(g_vy)) / bw_n * 100.0)
+        m[f"{side}_vy_swing_leak_bw"] = (
+            float(np.mean(np.abs(p_vy[swing])) / bw_n * 100.0) if swing.any() else np.nan
+        )
+
+    m["mean_vy_mae_bw"] = 0.5 * (m["r_vy_mae_bw"] + m["l_vy_mae_bw"])
+    m["mean_vy_peak_err_bw"] = 0.5 * (m["r_vy_peak_err_bw"] + m["l_vy_peak_err_bw"])
+    m["mean_vy_corr"] = float(np.nanmean([m["r_vy_corr"], m["l_vy_corr"]]))
+    swing_vals = [v for v in [m["r_vy_swing_leak_bw"], m["l_vy_swing_leak_bw"]] if not np.isnan(v)]
+    m["mean_vy_swing_leak_bw"] = float(np.mean(swing_vals)) if swing_vals else np.nan
+
+    for col in ["knee_angle_r", "knee_angle_l"]:
+        p_deg = np.rad2deg(pred_df[col].values[:L])
+        g_deg = ik_gt_df[col].values[:L]
+        m[f"{col}_rmse_deg"] = float(np.sqrt(np.mean((p_deg - g_deg) ** 2)))
+        vel = np.diff(p_deg) * 100.0
+        m[f"{col}_vel_viol_pct"] = float(np.mean(np.abs(vel) > 2000.0) * 100.0)
+        jerk = np.diff(p_deg, n=3) * (100.0 ** 3)
+        m[f"{col}_jerk_rms"] = float(np.sqrt(np.mean(jerk ** 2))) if len(jerk) > 0 else np.nan
+
+    m["mean_knee_rmse_deg"] = 0.5 * (m["knee_angle_r_rmse_deg"] + m["knee_angle_l_rmse_deg"])
+    m["mean_vel_viol_pct"] = 0.5 * (m["knee_angle_r_vel_viol_pct"] + m["knee_angle_l_vel_viol_pct"])
+    m["mean_jerk_rms"] = 0.5 * (m["knee_angle_r_jerk_rms"] + m["knee_angle_l_jerk_rms"])
+    return m

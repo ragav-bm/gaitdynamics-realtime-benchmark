@@ -26,8 +26,11 @@ WORKSPACE = "/home/robolab-1/workspaces/gaitDynamics"
 REPO_DIR = os.path.join(WORKSPACE, "seminar_gaitdiffusion")
 EXAMPLE_DIR = os.path.join(REPO_DIR, "example_usage")
 CLEAN_DIR = os.path.join(WORKSPACE, "benchmark_dataset", "uhlrich2023_clean")
-OUT_DIR = os.path.join(WORKSPACE, "experiments", "outputs")
-os.makedirs(OUT_DIR, exist_ok=True)
+METRICS_DIR = os.path.join(WORKSPACE, "experiments", "results", "metrics")
+FIGURES_DIR = os.path.join(WORKSPACE, "experiments", "results", "figures")
+OUT_DIR = METRICS_DIR
+os.makedirs(METRICS_DIR, exist_ok=True)
+os.makedirs(FIGURES_DIR, exist_ok=True)
 
 
 def load_gait_dynamics_module():
@@ -438,7 +441,7 @@ def main():
     axes[1].grid(True, axis="y", alpha=0.3)
 
     plt.tight_layout()
-    fig_out = os.path.join(OUT_DIR, "step6b_group_comparison.png")
+    fig_out = os.path.join(FIGURES_DIR, "step6b_group_comparison.png")
     plt.savefig(fig_out, dpi=150)
     print(f"\nSaved per-trial CSV: {csv_out}")
     print(f"Saved summary JSON:  {json_out}")

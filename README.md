@@ -1,12 +1,30 @@
 # GaitDynamics Experiments
 
-Standalone evaluation scripts for analyzing **GaitDynamics** (*Tan et al., Nature Biomedical Engineering, 2026*) on the held-out **Uhlrich et al. 2023** (`LabValidation_withoutVideos`) test cohort — without modifying the upstream `stanfordnmbl/GaitDynamics` repository.
+Minimal, reproducible evaluation suite for **GaitDynamics** (*Tan et al., Nature Biomedical Engineering, 2026*) on the held-out **Uhlrich et al. 2023** (`LabValidation_withoutVideos`) test cohort — with **zero edits** to the upstream `stanfordnmbl/GaitDynamics` repository.
 
-## Scripts
-- `build_clean_dataset.py` — Builds a standardized, intact 160-trial grouped dataset (`walking`, `walkingTS`, `drop_jump`, `sit_to_stand`, `squats`) across all 10 unseen subjects (`subject2`–`subject11`), with force-plate verified subject masses, 100 Hz aligned ground-truth GRFs, and paired 2-camera OpenCap smartphone IK.
-- `step6_uhlrich_baseline.py` — Initial 50-step DDIM + Refinement baseline verification on `subject2/walking1` against measured floor force plates.
-- `step6b_full_cohort_baseline.py` — Full-cohort 50-step baseline across all 160 trials (10 subjects, 5 task groups) with end-aligned full 150-frame windowing and `mask = 0` padding for `< 150`-frame trials.
-- `step6c_seed_sensitivity.py` — 5-seed (`0–4`) diffusion noise sensitivity check across all 60 in-distribution gait trials (`walking` + `walkingTS`).
+## Structure
 
-## Outputs
-Summary metrics (`*.json`, `*.csv`) and verification figures (`*.png`) are stored under `outputs/`. Raw datasets (`test_data/`, `benchmark_dataset/`) and pretrained checkpoints (`*.pt`) are intentionally excluded from this repository.
+```text
+experiments/
+├── config.yaml                  # Paths, clinical thresholds (MDC/5°), seeds, step grid
+├── utils.py                     # Shared .mot I/O, model loader, windowing & metrics
+├── scripts/
+│   ├── 01_build_dataset.py      # Build clean 160-trial grouped dataset (10 unseen subjects)
+│   ├── 02_baseline_single.py    # Initial single-trial baseline (subject2/walking1)
+│   ├── 03_baseline_cohort.py    # Full 160-trial 50-DDIM baseline (5 task groups)
+│   └── 04_seed_sensitivity.py   # 5-seed stability check across 60 gait trials
+└── results/
+    ├── metrics/                 # *.json, *.csv experiment logs
+    └── figures/                 # *.png plots
+```
+
+## Quick Run (using the project `.venv`)
+
+```bash
+PYTHON=../seminar_gaitdiffusion/.venv/bin/python
+$PYTHON scripts/01_build_dataset.py
+$PYTHON scripts/03_baseline_cohort.py
+$PYTHON scripts/04_seed_sensitivity.py
+```
+
+Raw datasets (`test_data/`, `benchmark_dataset/`), `.mot` scratch files, and pretrained `.pt` checkpoints are excluded from git.
