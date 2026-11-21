@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+*$py.class
+outputs/*.mot
+.DS_Store
+*.log

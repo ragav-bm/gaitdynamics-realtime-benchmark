@@ -1,0 +1,85 @@
+{
+  "subject": "subject2",
+  "trial": "walking1",
+  "height_m": 1.96,
+  "weight_kg": 79.2,
+  "treadmill_speed_ms": 0.0,
+  "device": "NVIDIA GeForce RTX 5070 Ti",
+  "complete_kinematics": {
+    "timing": {
+      "n_windows": 2,
+      "n_frames": 158,
+      "missing_cols": [],
+      "diffusion_latency_ms": 0.0,
+      "refinement_latency_ms": 102.15,
+      "total_latency_ms": 102.15
+    },
+    "metrics": {
+      "n_eval_frames": 158,
+      "bw_N": 776.95,
+      "r_vx_mae_pct_bw": 1.759,
+      "r_vx_corr": 0.9742,
+      "r_vy_mae_pct_bw": 3.656,
+      "r_vy_corr": 0.9941,
+      "r_vz_mae_pct_bw": 0.836,
+      "r_vz_corr": 0.7472,
+      "r_vy_stance_mae_pct_bw": 4.978,
+      "r_vy_peak_err_pct_bw": 26.76,
+      "r_vy_swing_leak_pct_bw": 0.232,
+      "l_vx_mae_pct_bw": 1.106,
+      "l_vx_corr": 0.9516,
+      "l_vy_mae_pct_bw": 2.52,
+      "l_vy_corr": 0.9923,
+      "l_vz_mae_pct_bw": 0.551,
+      "l_vz_corr": 0.8618,
+      "l_vy_stance_mae_pct_bw": 3.014,
+      "l_vy_peak_err_pct_bw": 0.686,
+      "l_vy_swing_leak_pct_bw": 1.882,
+      "mean_vy_mae_pct_bw": 3.088,
+      "mean_vy_peak_err_pct_bw": 13.723,
+      "knee_angle_r_rmse_deg": 0.0,
+      "knee_angle_l_rmse_deg": 0.0
+    }
+  },
+  "masked_knees_50ddim": {
+    "timing": {
+      "n_windows": 2,
+      "n_frames": 158,
+      "missing_cols": [
+        "knee_angle_r",
+        "knee_angle_r_vel",
+        "knee_angle_l",
+        "knee_angle_l_vel"
+      ],
+      "diffusion_latency_ms": 201.71,
+      "refinement_latency_ms": 3.06,
+      "total_latency_ms": 204.78
+    },
+    "metrics": {
+      "n_eval_frames": 158,
+      "bw_N": 776.95,
+      "r_vx_mae_pct_bw": 2.067,
+      "r_vx_corr": 0.9745,
+      "r_vy_mae_pct_bw": 3.759,
+      "r_vy_corr": 0.9901,
+      "r_vz_mae_pct_bw": 0.541,
+      "r_vz_corr": 0.8263,
+      "r_vy_stance_mae_pct_bw": 5.097,
+      "r_vy_peak_err_pct_bw": 31.215,
+      "r_vy_swing_leak_pct_bw": 0.29,
+      "l_vx_mae_pct_bw": 1.735,
+      "l_vx_corr": 0.9407,
+      "l_vy_mae_pct_bw": 3.38,
+      "l_vy_corr": 0.9863,
+      "l_vz_mae_pct_bw": 0.459,
+      "l_vz_corr": 0.853,
+      "l_vy_stance_mae_pct_bw": 3.887,
+      "l_vy_peak_err_pct_bw": 0.997,
+      "l_vy_swing_leak_pct_bw": 2.726,
+      "mean_vy_mae_pct_bw": 3.569,
+      "mean_vy_peak_err_pct_bw": 16.106,
+      "knee_angle_r_rmse_deg": 6.786,
+      "knee_angle_l_rmse_deg": 8.925
+    }
+  }
+}

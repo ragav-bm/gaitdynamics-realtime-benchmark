@@ -1,0 +1,233 @@
+{
+  "latency_single_window": {
+    "diff_50ddim_ms_mean": 98.91,
+    "diff_50ddim_ms_std": 0.81,
+    "refinement_ms_mean": 1.81,
+    "refinement_ms_std": 0.07,
+    "total_ms_mean": 100.72
+  },
+  "by_task_group": {
+    "complete_kinematics": {
+      "walking": {
+        "n_trials": 30,
+        "mean_vy_mae_bw_mean": 7.2,
+        "mean_vy_mae_bw_std": 2.28,
+        "mean_vy_peak_err_bw_mean": 7.76,
+        "mean_vy_peak_err_bw_std": 4.13,
+        "mean_vy_corr_mean": 0.9255,
+        "mean_vy_swing_leak_bw_mean": 7.49,
+        "mean_knee_rmse_deg_mean": 0.0,
+        "mean_knee_rmse_deg_std": 0.0,
+        "vel_viol_pct_mean": 0.0
+      },
+      "walkingTS": {
+        "n_trials": 30,
+        "mean_vy_mae_bw_mean": 5.86,
+        "mean_vy_mae_bw_std": 2.04,
+        "mean_vy_peak_err_bw_mean": 5.43,
+        "mean_vy_peak_err_bw_std": 3.32,
+        "mean_vy_corr_mean": 0.9493,
+        "mean_vy_swing_leak_bw_mean": 5.71,
+        "mean_knee_rmse_deg_mean": 0.0,
+        "mean_knee_rmse_deg_std": 0.0,
+        "vel_viol_pct_mean": 0.0
+      },
+      "drop_jump": {
+        "n_trials": 60,
+        "mean_vy_mae_bw_mean": 12.38,
+        "mean_vy_mae_bw_std": 1.88,
+        "mean_vy_peak_err_bw_mean": 52.65,
+        "mean_vy_peak_err_bw_std": 28.06,
+        "mean_vy_corr_mean": 0.9346,
+        "mean_vy_swing_leak_bw_mean": 5.94,
+        "mean_knee_rmse_deg_mean": 0.0,
+        "mean_knee_rmse_deg_std": 0.0,
+        "vel_viol_pct_mean": 0.0
+      },
+      "sit_to_stand": {
+        "n_trials": 20,
+        "mean_vy_mae_bw_mean": 17.18,
+        "mean_vy_mae_bw_std": 2.94,
+        "mean_vy_peak_err_bw_mean": 5.59,
+        "mean_vy_peak_err_bw_std": 2.83,
+        "mean_vy_corr_mean": 0.3682,
+        "mean_vy_swing_leak_bw_mean": 47.7,
+        "mean_knee_rmse_deg_mean": 0.0,
+        "mean_knee_rmse_deg_std": 0.0,
+        "vel_viol_pct_mean": 0.0
+      },
+      "squats": {
+        "n_trials": 20,
+        "mean_vy_mae_bw_mean": 4.42,
+        "mean_vy_mae_bw_std": 2.68,
+        "mean_vy_peak_err_bw_mean": 4.72,
+        "mean_vy_peak_err_bw_std": 3.6,
+        "mean_vy_corr_mean": 0.9005,
+        "mean_vy_swing_leak_bw_mean": 2.85,
+        "mean_knee_rmse_deg_mean": 0.0,
+        "mean_knee_rmse_deg_std": 0.0,
+        "vel_viol_pct_mean": 0.0
+      }
+    },
+    "masked_knees_50ddim": {
+      "walking": {
+        "n_trials": 30,
+        "mean_vy_mae_bw_mean": 7.32,
+        "mean_vy_mae_bw_std": 2.48,
+        "mean_vy_peak_err_bw_mean": 6.67,
+        "mean_vy_peak_err_bw_std": 4.45,
+        "mean_vy_corr_mean": 0.9212,
+        "mean_vy_swing_leak_bw_mean": 7.81,
+        "mean_knee_rmse_deg_mean": 4.33,
+        "mean_knee_rmse_deg_std": 1.43,
+        "vel_viol_pct_mean": 0.0
+      },
+      "walkingTS": {
+        "n_trials": 30,
+        "mean_vy_mae_bw_mean": 5.98,
+        "mean_vy_mae_bw_std": 1.95,
+        "mean_vy_peak_err_bw_mean": 4.9,
+        "mean_vy_peak_err_bw_std": 2.84,
+        "mean_vy_corr_mean": 0.9478,
+        "mean_vy_swing_leak_bw_mean": 5.84,
+        "mean_knee_rmse_deg_mean": 4.9,
+        "mean_knee_rmse_deg_std": 1.47,
+        "vel_viol_pct_mean": 0.0
+      },
+      "drop_jump": {
+        "n_trials": 60,
+        "mean_vy_mae_bw_mean": 12.1,
+        "mean_vy_mae_bw_std": 1.79,
+        "mean_vy_peak_err_bw_mean": 56.17,
+        "mean_vy_peak_err_bw_std": 29.09,
+        "mean_vy_corr_mean": 0.9351,
+        "mean_vy_swing_leak_bw_mean": 4.21,
+        "mean_knee_rmse_deg_mean": 13.91,
+        "mean_knee_rmse_deg_std": 2.72,
+        "vel_viol_pct_mean": 0.0
+      },
+      "sit_to_stand": {
+        "n_trials": 20,
+        "mean_vy_mae_bw_mean": 16.99,
+        "mean_vy_mae_bw_std": 2.95,
+        "mean_vy_peak_err_bw_mean": 5.96,
+        "mean_vy_peak_err_bw_std": 2.61,
+        "mean_vy_corr_mean": 0.3566,
+        "mean_vy_swing_leak_bw_mean": 47.47,
+        "mean_knee_rmse_deg_mean": 8.75,
+        "mean_knee_rmse_deg_std": 1.39,
+        "vel_viol_pct_mean": 0.0
+      },
+      "squats": {
+        "n_trials": 20,
+        "mean_vy_mae_bw_mean": 4.32,
+        "mean_vy_mae_bw_std": 2.42,
+        "mean_vy_peak_err_bw_mean": 5.14,
+        "mean_vy_peak_err_bw_std": 3.39,
+        "mean_vy_corr_mean": 0.9032,
+        "mean_vy_swing_leak_bw_mean": 6.62,
+        "mean_knee_rmse_deg_mean": 11.37,
+        "mean_knee_rmse_deg_std": 3.22,
+        "vel_viol_pct_mean": 0.0
+      }
+    }
+  },
+  "in_dist_gait_all": {
+    "complete_kinematics": {
+      "n_trials": 60,
+      "mean_vy_mae_bw_mean": 6.53,
+      "mean_vy_mae_bw_std": 2.25,
+      "mean_vy_peak_err_bw_mean": 6.59,
+      "mean_vy_peak_err_bw_std": 3.9,
+      "mean_vy_corr_mean": 0.9374,
+      "mean_vy_swing_leak_bw_mean": 6.6,
+      "mean_knee_rmse_deg_mean": 0.0,
+      "mean_knee_rmse_deg_std": 0.0,
+      "vel_viol_pct_mean": 0.0
+    },
+    "masked_knees_50ddim": {
+      "n_trials": 60,
+      "mean_vy_mae_bw_mean": 6.65,
+      "mean_vy_mae_bw_std": 2.31,
+      "mean_vy_peak_err_bw_mean": 5.78,
+      "mean_vy_peak_err_bw_std": 3.81,
+      "mean_vy_corr_mean": 0.9345,
+      "mean_vy_swing_leak_bw_mean": 6.83,
+      "mean_knee_rmse_deg_mean": 4.61,
+      "mean_knee_rmse_deg_std": 1.46,
+      "vel_viol_pct_mean": 0.0
+    }
+  },
+  "in_dist_by_length": {
+    "complete_kinematics": {
+      "full_ge150": {
+        "n_trials": 19,
+        "mean_vy_mae_bw_mean": 5.05,
+        "mean_vy_mae_bw_std": 2.6,
+        "mean_vy_peak_err_bw_mean": 4.68,
+        "mean_vy_peak_err_bw_std": 3.51,
+        "mean_vy_corr_mean": 0.9589,
+        "mean_vy_swing_leak_bw_mean": 4.84,
+        "mean_knee_rmse_deg_mean": 0.0,
+        "mean_knee_rmse_deg_std": 0.0,
+        "vel_viol_pct_mean": 0.0
+      },
+      "short_lt150": {
+        "n_trials": 41,
+        "mean_vy_mae_bw_mean": 7.21,
+        "mean_vy_mae_bw_std": 1.71,
+        "mean_vy_peak_err_bw_mean": 7.48,
+        "mean_vy_peak_err_bw_std": 3.78,
+        "mean_vy_corr_mean": 0.9274,
+        "mean_vy_swing_leak_bw_mean": 7.42,
+        "mean_knee_rmse_deg_mean": 0.0,
+        "mean_knee_rmse_deg_std": 0.0,
+        "vel_viol_pct_mean": 0.0
+      }
+    },
+    "masked_knees_50ddim": {
+      "full_ge150": {
+        "n_trials": 19,
+        "mean_vy_mae_bw_mean": 5.28,
+        "mean_vy_mae_bw_std": 2.47,
+        "mean_vy_peak_err_bw_mean": 3.76,
+        "mean_vy_peak_err_bw_std": 3.08,
+        "mean_vy_corr_mean": 0.9552,
+        "mean_vy_swing_leak_bw_mean": 5.2,
+        "mean_knee_rmse_deg_mean": 4.86,
+        "mean_knee_rmse_deg_std": 1.38,
+        "vel_viol_pct_mean": 0.0
+      },
+      "short_lt150": {
+        "n_trials": 41,
+        "mean_vy_mae_bw_mean": 7.28,
+        "mean_vy_mae_bw_std": 1.96,
+        "mean_vy_peak_err_bw_mean": 6.72,
+        "mean_vy_peak_err_bw_std": 3.78,
+        "mean_vy_corr_mean": 0.9249,
+        "mean_vy_swing_leak_bw_mean": 7.58,
+        "mean_knee_rmse_deg_mean": 4.5,
+        "mean_knee_rmse_deg_std": 1.5,
+        "vel_viol_pct_mean": 0.0
+      }
+    }
+  },
+  "subject2_walking1_fixed_window": {
+    "complete_kinematics": {
+      "mean_vy_mae_bw": 2.646,
+      "r_vy_peak_err_bw": 4.395,
+      "l_vy_peak_err_bw": 0.77,
+      "knee_angle_r_rmse_deg": 0.0,
+      "knee_angle_l_rmse_deg": 0.0,
+      "mean_knee_rmse_deg": 0.0
+    },
+    "masked_knees_50ddim": {
+      "mean_vy_mae_bw": 2.908,
+      "r_vy_peak_err_bw": 0.893,
+      "l_vy_peak_err_bw": 1.085,
+      "knee_angle_r_rmse_deg": 5.548,
+      "knee_angle_l_rmse_deg": 4.932,
+      "mean_knee_rmse_deg": 5.24
+    }
+  }
+}

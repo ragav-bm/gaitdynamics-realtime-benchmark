@@ -1,0 +1,56 @@
+{
+  "n_trials": 60,
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "per_seed_cohort_means": {
+    "seed_0": {
+      "all_gait_knee_rmse_deg": 4.613,
+      "all_gait_vy_mae_bw": 6.65,
+      "walking_knee_rmse_deg": 4.33,
+      "walkingTS_knee_rmse_deg": 4.896
+    },
+    "seed_1": {
+      "all_gait_knee_rmse_deg": 4.764,
+      "all_gait_vy_mae_bw": 6.816,
+      "walking_knee_rmse_deg": 4.34,
+      "walkingTS_knee_rmse_deg": 5.188
+    },
+    "seed_2": {
+      "all_gait_knee_rmse_deg": 4.692,
+      "all_gait_vy_mae_bw": 6.967,
+      "walking_knee_rmse_deg": 4.755,
+      "walkingTS_knee_rmse_deg": 4.629
+    },
+    "seed_3": {
+      "all_gait_knee_rmse_deg": 4.954,
+      "all_gait_vy_mae_bw": 6.789,
+      "walking_knee_rmse_deg": 4.665,
+      "walkingTS_knee_rmse_deg": 5.243
+    },
+    "seed_4": {
+      "all_gait_knee_rmse_deg": 4.653,
+      "all_gait_vy_mae_bw": 6.788,
+      "walking_knee_rmse_deg": 4.329,
+      "walkingTS_knee_rmse_deg": 4.976
+    }
+  },
+  "cohort_mean_across_5_seeds": {
+    "knee_rmse_deg_mean": 4.735,
+    "knee_rmse_deg_sd_across_seeds": 0.1344,
+    "vy_mae_bw_mean": 6.802,
+    "vy_mae_bw_sd_across_seeds": 0.1128
+  },
+  "within_trial_seed_variability": {
+    "mean_knee_sd_deg": 0.389,
+    "max_knee_sd_deg": 2.175,
+    "mean_knee_range_deg": 0.967,
+    "mean_grf_sd_bw": 0.252,
+    "max_grf_sd_bw": 2.339,
+    "mean_grf_range_bw": 0.628
+  }
+}
