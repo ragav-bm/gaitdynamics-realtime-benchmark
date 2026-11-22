@@ -1,0 +1,49 @@
+{
+  "clean_mocap_baseline": {
+    "vgrf_mae_mean": 6.53,
+    "vgrf_mae_sd": 2.23,
+    "vgrf_peak_err_mean": 6.59,
+    "vgrf_corr_mean": 0.9374
+  },
+  "comparison1_real_opencap_2cam": {
+    "vgrf_mae_mean": 12.35,
+    "vgrf_mae_sd": 8.34,
+    "vgrf_peak_err_mean": 19.93,
+    "vgrf_corr_mean": 0.8706,
+    "input_knee_diff_vs_mocap_deg": 5.71,
+    "passes_healthy_mdc": false
+  },
+  "comparison2_imu_bias_drift": [
+    {
+      "label": "Mild\n2\u00b0+1\u00b0/s",
+      "bias_deg": 2.0,
+      "drift_deg_s": 1.0,
+      "vgrf_mae_mean": 7.17,
+      "vgrf_mae_sd": 2.09,
+      "vgrf_peak_err_mean": 7.47,
+      "vgrf_corr_mean": 0.9322,
+      "passes_healthy_mdc": true
+    },
+    {
+      "label": "Moderate\n5\u00b0+3\u00b0/s",
+      "bias_deg": 5.0,
+      "drift_deg_s": 3.0,
+      "vgrf_mae_mean": 12.19,
+      "vgrf_mae_sd": 4.48,
+      "vgrf_peak_err_mean": 11.12,
+      "vgrf_corr_mean": 0.887,
+      "passes_healthy_mdc": false
+    },
+    {
+      "label": "Severe\n10\u00b0+5\u00b0/s",
+      "bias_deg": 10.0,
+      "drift_deg_s": 5.0,
+      "vgrf_mae_mean": 23.25,
+      "vgrf_mae_sd": 8.03,
+      "vgrf_peak_err_mean": 17.43,
+      "vgrf_corr_mean": 0.7553,
+      "passes_healthy_mdc": false
+    }
+  ],
+  "total_runtime_s": 10.3
+}
