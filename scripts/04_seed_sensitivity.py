@@ -121,7 +121,7 @@ def main():
     ).reset_index()
 
     summary = {
-        "n_trials": int(len(gait_df)),
+        "n_trials": len(gait_df),
         "seeds": SEEDS,
         "per_seed_cohort_means": per_seed,
         "cohort_mean_across_5_seeds": {

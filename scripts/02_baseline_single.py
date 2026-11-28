@@ -10,6 +10,7 @@ import time
 import types
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -38,7 +39,7 @@ def load_gait_dynamics_module():
 
     mod = types.ModuleType("gd_lib")
     mod.__file__ = gd_path
-    exec(compile(src_lib, gd_path, "exec"), mod.__dict__)
+    exec(compile(src_lib, gd_path, "exec"), mod.__dict__)  # noqa: S102
 
     # Pretrained checkpoints pickle Normalizer & MinMaxScaler under __main__
     main_mod = sys.modules["__main__"]
@@ -259,7 +260,7 @@ def main():
         json.dump(results, f, indent=2)
 
     # Generate 3-panel verification figure
-    fig, axes = plt.subplots(3, 1, figsize=(10, 9), sharex=True)
+    _fig, axes = plt.subplots(3, 1, figsize=(10, 9), sharex=True)
     t = curves_masked["time"]
 
     # Panel 1: Bilateral Knee Angle Inpainting

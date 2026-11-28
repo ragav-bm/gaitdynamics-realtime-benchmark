@@ -12,7 +12,7 @@ import yaml
 EXP_ROOT = os.path.dirname(os.path.abspath(__file__))
 
 
-def load_config(config_path: str = None) -> dict:
+def load_config(config_path: str | None = None) -> dict:
     path = config_path or os.path.join(EXP_ROOT, "config.yaml")
     with open(path, "r") as f:
         cfg = yaml.safe_load(f)
@@ -42,7 +42,7 @@ def load_gait_dynamics_module(example_dir: str):
 
     mod = types.ModuleType("gd_lib")
     mod.__file__ = gd_path
-    exec(compile(src_lib, gd_path, "exec"), mod.__dict__)
+    exec(compile(src_lib, gd_path, "exec"), mod.__dict__)  # noqa: S102
 
     # Pretrained checkpoints pickle Normalizer & MinMaxScaler under __main__
     main_mod = sys.modules["__main__"]

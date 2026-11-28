@@ -8,7 +8,6 @@ in benchmark_dataset/uhlrich2023_clean/ (10 unseen subjects, 5 task groups).
   and uses overlapping + end-aligned full 150-frame windows on >150-frame trials (zero 8-frame tail stub).
 - Does NOT touch seminar_gaitdiffusion/ or modify any stored dataset file.
 """
-import copy
 import json
 import os
 import sys
@@ -16,6 +15,7 @@ import time
 import types
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -41,7 +41,7 @@ def load_gait_dynamics_module():
     src_lib = src.split(marker)[0]
     mod = types.ModuleType("gd_lib")
     mod.__file__ = gd_path
-    exec(compile(src_lib, gd_path, "exec"), mod.__dict__)
+    exec(compile(src_lib, gd_path, "exec"), mod.__dict__)  # noqa: S102
     main_mod = sys.modules["__main__"]
     main_mod.Normalizer = mod.Normalizer
     main_mod.MinMaxScaler = mod.MinMaxScaler
@@ -363,7 +363,7 @@ def main():
     # Aggregate summary by task_group & condition
     def agg_block(df_sub):
         return {
-            "n_trials": int(len(df_sub)),
+            "n_trials": len(df_sub),
             "mean_vy_mae_bw_mean": round(float(df_sub["mean_vy_mae_bw"].mean()), 2),
             "mean_vy_mae_bw_std": round(float(df_sub["mean_vy_mae_bw"].std()), 2),
             "mean_vy_peak_err_bw_mean": round(float(df_sub["mean_vy_peak_err_bw"].mean()), 2),
@@ -403,7 +403,7 @@ def main():
     print(json.dumps(summary, indent=2))
 
     # Plot 2-panel grouped bar chart across all 5 task groups
-    fig, axes = plt.subplots(1, 2, figsize=(12, 4.8))
+    _fig, axes = plt.subplots(1, 2, figsize=(12, 4.8))
     x = np.arange(len(order))
     labels = ["Walking\n(In-Dist, n=30)", "Trunk Sway\n(In-Dist, n=30)", "Drop Jump\n(OOD, n=60)", "Sit-to-Stand\n(OOD, n=20)", "Squats\n(OOD, n=20)"]
     w = 0.36

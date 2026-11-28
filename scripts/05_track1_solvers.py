@@ -12,12 +12,14 @@ Evaluates on all 60 in-distribution gait trials (30 walking + 30 walkingTS,
 10 unseen subjects) from datasets/modified/uhlrich2023_clean/, averaged over
 3 independent random seeds (0, 1, 2) per (solver, N) pair.
 """
+import itertools
 import json
 import os
 import sys
 import time
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -28,7 +30,6 @@ import torch
 EXP_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, EXP_ROOT)
 import utils
-
 
 # =============================================================================
 # 1. TWO STANDALONE SAMPLERS (calling pretrained diffusion.model_predictions)
@@ -49,7 +50,7 @@ def inpaint_ddim_n_steps(diffusion, shape, constraint, n_steps: int):
     # Example (n_steps=5): [999, 749, 499, 249, 0, -1]
     times = torch.linspace(-1, total_timesteps - 1, steps=n_steps + 1)
     times = list(reversed(times.int().tolist()))
-    time_pairs = list(zip(times[:-1], times[1:]))
+    time_pairs = list(itertools.pairwise(times))
 
     # Start from pure Gaussian noise; observed joints will be blended in via `mask`
     x = torch.randn(shape, device=device)
@@ -104,7 +105,7 @@ def inpaint_dpm_solver_pp_2m(diffusion, shape, constraint, n_steps: int):
     # Same descending time schedule as DDIM for an apples-to-apples comparison
     times = torch.linspace(-1, total_timesteps - 1, steps=n_steps + 1)
     times = list(reversed(times.int().tolist()))
-    time_pairs = list(zip(times[:-1], times[1:]))
+    time_pairs = list(itertools.pairwise(times))
 
     # Precompute signal scale (alpha), noise scale (sigma), and log-SNR (lambda)
     alpha_bar = diffusion.alphas_cumprod.clamp(min=1e-8, max=1.0 - 1e-8)
@@ -279,7 +280,7 @@ def run_trial_with_solver(gd, opt, skel, refinement_model, diffusion_model, tria
 
 def plot_pareto(summary_rows: list, cfg: dict, fig_path: str):
     df = pd.DataFrame(summary_rows)
-    fig, axes = plt.subplots(1, 3, figsize=(15, 4.6))
+    _fig, axes = plt.subplots(1, 3, figsize=(15, 4.6))
 
     styles = {
         "ddim": {"color": "#1f77b4", "marker": "o", "label": "1st-Order DDIM"},

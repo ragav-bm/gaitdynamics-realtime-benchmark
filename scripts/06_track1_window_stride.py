@@ -20,6 +20,7 @@ import sys
 import time
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -147,7 +148,7 @@ def compute_stride_metrics(pred_df, ik_gt_df, in_deg_gt, ref_grf_df, weight_kg):
 
 def plot_stride_tradeoff(summary_rows, fig_path):
     df = pd.DataFrame(summary_rows)
-    fig, axes = plt.subplots(1, 3, figsize=(15, 4.5))
+    _fig, axes = plt.subplots(1, 3, figsize=(15, 4.5))
 
     styles = {
         "ddim_50": {"color": "#1f77b4", "marker": "o", "label": "50-Step DDIM (Paper Default)"},

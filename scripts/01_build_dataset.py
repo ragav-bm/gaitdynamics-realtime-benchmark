@@ -9,7 +9,6 @@ Part A: Build standardized, intact, grouped benchmark dataset from Uhlrich et al
 - Does NOT touch test_data/ or seminar_gaitdiffusion/.
 """
 import glob
-import json
 import os
 import shutil
 import sys
@@ -117,7 +116,7 @@ def main():
             n_frames = len(ik_df)
             t_ik = ik_df["time"].values.astype(float)
             duration_s = float(t_ik[-1] - t_ik[0])
-            sr_hz = int(round((n_frames - 1) / duration_s)) if duration_s > 0 else 0
+            sr_hz = round((n_frames - 1) / duration_s) if duration_s > 0 else 0
             length_group = "full_ge150" if n_frames >= 150 else "short_lt150"
 
             # Verify all 23 lower-limb DoFs present and NaN-free
