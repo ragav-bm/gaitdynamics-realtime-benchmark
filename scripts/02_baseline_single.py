@@ -1,6 +1,5 @@
 """
 Step 6: Baseline 50-step Verification on Held-Out Test Subject (Uhlrich et al. 2023, subject2/walking1).
-Standalone script — does NOT modify any file inside seminar_gaitdiffusion/.
 """
 import copy
 import json

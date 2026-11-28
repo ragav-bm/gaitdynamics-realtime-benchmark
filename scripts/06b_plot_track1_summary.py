@@ -1,7 +1,4 @@
-"""
-Generate final Track 1 (Step 7A + 7B) presentation summary dashboard directly
-from verified JSON outputs (no GPU re-run required).
-"""
+
 import json
 import os
 import sys

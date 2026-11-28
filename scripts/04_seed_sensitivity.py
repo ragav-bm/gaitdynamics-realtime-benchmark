@@ -2,7 +2,6 @@
 Step 6C: Seed-Sensitivity Verification (5 independent seeds: 0, 1, 2, 3, 4)
 across all 60 in-distribution gait trials (30 walking + 30 walkingTS, 10 unseen subjects)
 at 50 DDIM steps with bilateral knee masking.
-Standalone script — does NOT modify seminar_gaitdiffusion/ or benchmark_dataset/.
 """
 import importlib.util
 import json

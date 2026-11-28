@@ -6,7 +6,6 @@ in benchmark_dataset/uhlrich2023_clean/ (10 unseen subjects, 5 task groups).
     2) Masked Bilateral Knees (50-step DDIM Diffusion + Refinement, masked in memory only)
 - Properly pads <150-frame trials with mask=0 on padded frames (mirroring downstream_task_2_run.py:46)
   and uses overlapping + end-aligned full 150-frame windows on >150-frame trials (zero 8-frame tail stub).
-- Does NOT touch seminar_gaitdiffusion/ or modify any stored dataset file.
 """
 import json
 import os
