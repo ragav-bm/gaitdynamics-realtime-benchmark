@@ -1,17 +1,5 @@
-"""
-Step 7B (Track 1): Sliding-Window Stride Sweep (Throughput vs. Continuity)
-==========================================================================
-Sweeps sliding-window stride dt in {0.15, 0.30, 0.50, 0.75, 1.50} s
-(15, 30, 50, 75, 150 frames at 100 Hz) on the continuous 5.0-second (500-frame)
-treadmill walking trial `example_mot_complete_kinematics.mot`.
-
-Compares TWO solver settings across all 5 strides (3 seeds each):
-  1. Paper default:      50-step DDIM (dt=0.15 s is the paper's 10x overlap baseline)
-  2. Track 1 winner:     15-step DPM-Solver++(2M)
-
-Shows the COMBINED real-time speedup (faster solver x larger window stride) and
-quantifies seam discontinuities (Knee RMSE, Max Frame Jump, Jerk RMS, and GRF
-consistency vs. the 50-DDIM dt=0.15 s reference).
+"""Sweep sliding-window stride dt in {0.15, 0.30, 0.50, 0.75, 1.50} s on the 5.0 s
+treadmill walking trial for 50-step DDIM and 15-step DPM-Solver++(2M).
 """
 import importlib.util
 import json
@@ -31,7 +19,7 @@ EXP_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, EXP_ROOT)
 import utils
 
-# Reuse the two standalone ODE samplers from 05_track1_solvers.py (no duplicate code!)
+# Import samplers from 05_track1_solvers.py
 spec = importlib.util.spec_from_file_location(
     "track1_solvers", os.path.join(EXP_ROOT, "scripts", "05_track1_solvers.py")
 )
@@ -39,45 +27,32 @@ solvers_mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(solvers_mod)
 
 
-# =============================================================================
-# 1. RUN ONE 5-SECOND TRIAL AT A GIVEN (SOLVER, N_STEPS, STRIDE_FRAMES)
-# =============================================================================
-
 def run_sliding_window_trial(gd, opt, skel, refinement_model, diffusion_model,
                              norm_pose, rot_mat, pos_vec, height_m, weight_kg,
                              treadmill_speed, masked_cols, solver_name, n_steps, stride_frames):
-    """
-    Slice the 500-frame trial into overlapping 150-frame windows spaced by `stride_frames`,
-    run diffusion inpainting + force refinement, stitch overlapping windows via median,
-    and time the full GPU inference for the entire 5-second trial.
-    """
+    """Run diffusion inpainting and force refinement on overlapping windows at a given stride."""
     solver_fn = solvers_mod.SOLVER_REGISTRY[solver_name]
 
-    # Hide bilateral knee angles + velocities (in memory only)
     col_loc_to_unmask = list(opt.kinematic_diffusion_col_loc)
     for col in masked_cols:
         idx = opt.model_states_column_names.index(col)
         if idx in col_loc_to_unmask:
             col_loc_to_unmask.remove(idx)
 
-    # Step 1: Slice 500 frames into full 150-frame windows at 0, stride, 2*stride, ... + [350:500]
     state_true, masks, s_list, e_list = utils.build_clean_windows(
         norm_pose, opt, col_loc_to_unmask, stride=stride_frames
     )
     n_windows = state_true.shape[0]
 
-    # Step 2: Run GPU inference across all windows and measure total wall-clock time
     cond = torch.ones([6])
     if torch.cuda.is_available():
         torch.cuda.synchronize()
     t0 = time.perf_counter()
 
-    # Stage 1: Diffusion inpainting (all windows in one GPU batch)
     constraint = {"mask": masks, "value": state_true.clone(), "cond": cond}
     samples = solver_fn(diffusion_model.diffusion, state_true.shape, constraint, n_steps)
     state_inpainted = state_true * masks + (1.0 - masks) * samples.to(state_true.device)
 
-    # Stage 2: Force Refinement Transformer
     masks_for_ref = torch.zeros_like(masks)
     masks_for_ref[:, :, opt.kinematic_diffusion_col_loc] = 1.0
     state_pred = refinement_model.eval_loop(opt, state_inpainted, masks_for_ref, num_of_generation_per_window=1)[0]
@@ -86,11 +61,9 @@ def run_sliding_window_trial(gd, opt, skel, refinement_model, diffusion_model,
         torch.cuda.synchronize()
     total_gpu_ms = (time.perf_counter() - t0) * 1000.0
 
-    # Step 3: Stitch overlapping windows by frame-wise median (`np.nanmedian`)
     L = norm_pose.shape[0]
     results_pred, _ = gd.convert_overlapped_list_to_array(L, state_pred, s_list, e_list)
 
-    # Step 4: Convert model coordinates back to OpenSim units (radians, Newtons)
     results_pred = gd.inverse_convert_addb_state_to_model_input(
         torch.from_numpy(results_pred).unsqueeze(0),
         opt.model_states_column_names, treadmill_speed, opt.joints_3d,
@@ -105,12 +78,8 @@ def run_sliding_window_trial(gd, opt, skel, refinement_model, diffusion_model,
     return pred_df, n_windows, total_gpu_ms
 
 
-# =============================================================================
-# 2. CONTINUITY & ACCURACY METRICS FOR A 5-SECOND STITCHED TRIAL
-# =============================================================================
-
 def compute_stride_metrics(pred_df, ik_gt_df, in_deg_gt, ref_grf_df, weight_kg):
-    """Measure Knee RMSE, Max Single-Frame Jump, Jerk RMS, and GRF drift vs. 0.15 s ref."""
+    """Compute knee RMSE, max frame-to-frame jump, jerk RMS, and GRF difference vs. 0.15 s stride."""
     L = min(len(pred_df), len(ik_gt_df))
     bw_n = weight_kg * 9.81
 
@@ -141,10 +110,6 @@ def compute_stride_metrics(pred_df, ik_gt_df, in_deg_gt, ref_grf_df, weight_kg):
         "vgrf_drift_vs_ref_bw": grf_drift_bw,
     }
 
-
-# =============================================================================
-# 3. 3-PANEL STRIDE TRADE-OFF FIGURE
-# =============================================================================
 
 def plot_stride_tradeoff(summary_rows, fig_path):
     df = pd.DataFrame(summary_rows)
@@ -187,10 +152,6 @@ def plot_stride_tradeoff(summary_rows, fig_path):
     plt.tight_layout()
     plt.savefig(fig_path, dpi=150)
 
-
-# =============================================================================
-# 4. MAIN SWEEP
-# =============================================================================
 
 def main():
     cfg = utils.load_config()

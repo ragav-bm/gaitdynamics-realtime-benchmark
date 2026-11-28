@@ -1,11 +1,6 @@
-"""
-Part B: Full-Cohort Step 6 Baseline Evaluation across ALL 160 intact, grouped trials
-in benchmark_dataset/uhlrich2023_clean/ (10 unseen subjects, 5 task groups).
-- Evaluates BOTH:
-    1) Complete Kinematics (Refinement model only, 0 diffusion steps)
-    2) Masked Bilateral Knees (50-step DDIM Diffusion + Refinement, masked in memory only)
-- Properly pads <150-frame trials with mask=0 on padded frames (mirroring downstream_task_2_run.py:46)
-  and uses overlapping + end-aligned full 150-frame windows on >150-frame trials (zero 8-frame tail stub).
+"""Evaluate the 50-step DDIM baseline across all 160 trials (10 subjects, 5 task groups).
+
+Runs both complete kinematics (refinement only) and bilateral masked knees (50-step DDIM + refinement).
 """
 import json
 import os
@@ -63,7 +58,7 @@ def read_mot(path: str):
 
 
 def preprocess_trial_to_model_tensor(gd, opt, normalizer, ik_df, in_deg, height_m, treadmill_speed=0.0):
-    """Exact same preprocessing as gait_dynamics.MotionDataset.load_addb, without dropping <152-frame trials."""
+    """Convert raw IK dataframe to normalized model input tensor."""
     poses_df = ik_df.copy()
     sampling_rate = round((poses_df.shape[0] - 1) / (poses_df["time"].iloc[-1] - poses_df["time"].iloc[0]))
     angle_scale = (np.pi / 180.0) if in_deg else 1.0
@@ -108,11 +103,7 @@ def preprocess_trial_to_model_tensor(gd, opt, normalizer, ik_df, in_deg, height_
 
 
 def build_clean_windows(norm_pose, opt, col_loc_to_unmask, stride=50):
-    """
-    Build 150-frame windows with ZERO tail-stub artifacts:
-    - If trial_len < 150: single window padded at [trial_len:] with mask=0 on padded frames.
-    - If trial_len >= 150: overlapping full 150-frame windows at 0, stride, ... PLUS end-aligned [L-150 : L].
-    """
+    """Pad trials shorter than 150 frames or slice overlapping 150-frame windows."""
     L = norm_pose.shape[0]
     W = opt.window_len
     D = norm_pose.shape[1]
@@ -249,7 +240,7 @@ def compute_metrics(pred_df, ik_gt_df, grf_gt_df, weight_kg):
 
 
 def benchmark_single_window_latency(opt, refinement_model, diffusion_model, n_runs=20):
-    """Measure clean warmed single-window (batch=1, 150 frames) GPU latency."""
+    """Measure single-window (batch=1, 150 frames) GPU latency."""
     D = len(opt.model_states_column_names)
     st = torch.zeros((1, opt.window_len, D), dtype=torch.float32)
     mk = torch.zeros((1, opt.window_len, D), dtype=torch.float32)
@@ -313,7 +304,7 @@ def main():
     manifest = pd.read_csv(os.path.join(CLEAN_DIR, "manifest.csv"))
     print(f"Loaded manifest: {len(manifest)} trials across {manifest['subject'].nunique()} subjects")
 
-    # Cache parsed nimble skeletons per subject (only 10 parses instead of 320!)
+    # Cache parsed skeletons per subject
     skels = {}
     for subj in sorted(manifest["subject"].unique()):
         osim_rel = manifest.loc[manifest["subject"] == subj, "osim_path"].iloc[0]
@@ -387,7 +378,7 @@ def main():
             lg: agg_block(gait_c[gait_c["length_group"] == lg]) for lg in ["full_ge150", "short_lt150"]
         }
 
-    # Also record subject2/walking1 specifically to compare with old Step 6 (proving tail-stub fix!)
+    # Record subject2/walking1 metrics
     s2w1 = res_df[res_df["trial_uid"] == "subject2__walking1"].set_index("condition").to_dict(orient="index")
     summary["subject2_walking1_fixed_window"] = {
         k: {mk: round(float(v[mk]), 3) for mk in ["mean_vy_mae_bw", "r_vy_peak_err_bw", "l_vy_peak_err_bw", "knee_angle_r_rmse_deg", "knee_angle_l_rmse_deg", "mean_knee_rmse_deg"]}

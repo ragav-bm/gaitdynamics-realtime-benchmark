@@ -1,4 +1,4 @@
-"""Shared utilities for GaitDynamics evaluation scripts (zero edits to upstream repo)."""
+"""Shared utilities for GaitDynamics evaluation scripts."""
 import os
 import random
 import sys
@@ -32,7 +32,7 @@ def set_all_seeds(seed: int):
 
 
 def load_gait_dynamics_module(example_dir: str):
-    """Load upstream example_usage/gait_dynamics.py without triggering usr_inputs()."""
+    """Import gait_dynamics.py definitions without running its CLI prompt."""
     gd_path = os.path.join(example_dir, "gait_dynamics.py")
     with open(gd_path, "r") as f:
         src = f.read()
@@ -68,7 +68,7 @@ def read_mot(path: str):
 
 
 def preprocess_trial_to_model_tensor(gd, opt, normalizer, ik_df, in_deg, height_m, treadmill_speed=0.0):
-    """Same preprocessing as MotionDataset.load_addb, without dropping <152-frame trials."""
+    """Convert raw OpenSim IK dataframe to normalized model input tensor."""
     poses_df = ik_df.copy()
     sampling_rate = round((poses_df.shape[0] - 1) / (poses_df["time"].iloc[-1] - poses_df["time"].iloc[0]))
     angle_scale = (np.pi / 180.0) if in_deg else 1.0
@@ -113,7 +113,7 @@ def preprocess_trial_to_model_tensor(gd, opt, normalizer, ik_df, in_deg, height_
 
 
 def build_clean_windows(norm_pose, opt, col_loc_to_unmask, stride=50):
-    """Zero-stub windowing: mask=0 pad if L<150; overlapping + end-aligned [L-150:L] if L>=150."""
+    """Pad short trials (<150 frames) with mask=0, or slice overlapping 150-frame windows."""
     L, D = norm_pose.shape
     W = opt.window_len
     poses_list, masks_list, s_list, e_list = [], [], [], []

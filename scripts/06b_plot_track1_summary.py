@@ -1,4 +1,4 @@
-
+"""Plot Track 1 summary figure from saved JSON metrics."""
 import json
 import os
 import sys
@@ -24,7 +24,7 @@ def main():
     with open(os.path.join(metrics_dir, "step7b_window_stride_summary.json")) as f:
         s7b = json.load(f)["summary"]
 
-    # Look up exact verified metrics
+    # Load metrics
     ddim50_7a = next(r for r in s7a if r["solver"] == "ddim" and r["n_steps"] == 50)
     dpm15_7a = next(r for r in s7a if r["solver"] == "dpm_solver_pp_2m" and r["n_steps"] == 15)
     dpm5_7a = next(r for r in s7a if r["solver"] == "dpm_solver_pp_2m" and r["n_steps"] == 5)
@@ -35,7 +35,7 @@ def main():
 
     fig, axes = plt.subplots(1, 2, figsize=(13.5, 5.0))
 
-    # --- Panel A: Stacking the Two Track 1 Speedups (5.0 s Continuous Walk) ---
+    # Panel A: 5.0 s continuous walk runtime
     stages = [
         "Paper Default\n50-DDIM\nΔt = 0.15 s (25 wins)",
         "+ Faster Solver\n15-DPM++(2M)\nΔt = 0.15 s (25 wins)",
@@ -60,7 +60,7 @@ def main():
     axes[0].set_title("A. Stacked Real-Time Speedup (RTX 5070 Ti)", fontweight="bold")
     axes[0].grid(True, axis="y", alpha=0.3)
 
-    # --- Panel B: Before vs. After Quality & Latency Scorecard ---
+    # Panel B: relative metrics vs. paper default
     metrics_labels = [
         "Single-Window\nLatency (ms)\n[Target <50]",
         "Knee RMSE\n(deg, 60 trials)\n[Limit <5.0°]",
@@ -80,7 +80,7 @@ def main():
         rec_5s["max_frame_jump_mean"],
     ]
 
-    # Normalize each metric to Paper Default = 100% so all 4 fit cleanly on one chart
+    # Normalize to paper default = 100%
     before_pct = [100.0] * 4
     after_pct = [a / b * 100.0 for a, b in zip(after_vals, before_vals)]
 

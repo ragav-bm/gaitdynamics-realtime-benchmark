@@ -1,12 +1,7 @@
-"""
-Part A: Build standardized, intact, grouped benchmark dataset from Uhlrich et al. 2023.
-- Preserves ALL 160 dynamic trials across all 10 subjects (never cuts frames, never pre-masks columns).
-- Groups trials into 5 task categories: walking, walkingTS (in-distribution gait) and
-  drop_jump, sit_to_stand, squats (out-of-distribution non-gait).
-- Uses Step 5 force-plate verified weights (consts.py for 9 subjects; validated 75.7 kg for subject9).
-- Resamples 2,000 Hz ForceData onto exact 100 Hz Mocap IK timestamps with standardized calcn_r/l columns.
-- Links paired 2-camera OpenCap smartphone IK (OpenPose_highAccuracy/2-cameras/IK/) where available.
-- Does NOT touch test_data/ or seminar_gaitdiffusion/.
+"""Prepare the Uhlrich et al. 2023 validation trials (10 subjects, 160 trials).
+
+Copies Mocap IK, resamples 2000 Hz force plate data to 100 Hz, and links paired
+2-camera OpenCap IK files.
 """
 import glob
 import os
@@ -84,7 +79,7 @@ def main():
         yaml_mass_kg = float(meta["mass_kg"])
         sex = str(meta.get("sex", ""))
 
-        # Step 5 verified weight rule: consts.py force-plate mass for 9 subjects, validated YAML 75.7 kg for subject9
+        # Use force-plate mass from consts.py where available (subject9 uses YAML mass)
         const_key = f"uhlrich_dset_{subj}"
         if const_key in WEIGHT_KG_OVERWRITE:
             weight_kg = float(WEIGHT_KG_OVERWRITE[const_key])
@@ -126,11 +121,11 @@ def main():
             trial_out_dir = os.path.join(OUT_DIR, task_group, f"{subj}__{trial_name}")
             os.makedirs(trial_out_dir, exist_ok=True)
 
-            # 1. Copy intact, unmasked Mocap IK
+            # Copy Mocap IK
             dst_ik = os.path.join(trial_out_dir, "ik_mocap.mot")
             shutil.copy2(ik_path, dst_ik)
 
-            # 2. Resample 2,000 Hz ForceData -> exact 100 Hz IK timestamps
+            # Resample 2000 Hz force plate data to 100 Hz IK timestamps
             src_grf = os.path.join(force_dir, f"{trial_name}_forces.mot")
             dst_grf = os.path.join(trial_out_dir, "grf_gt_100hz.mot")
             has_grf = os.path.exists(src_grf)
@@ -165,7 +160,7 @@ def main():
                 r_peak_bw = round(float(grf_100_df["calcn_r_force_vy"].max() / bw_n * 100.0), 2)
                 l_peak_bw = round(float(grf_100_df["calcn_l_force_vy"].max() / bw_n * 100.0), 2)
 
-            # 3. Copy paired 2-camera OpenCap smartphone IK if available
+            # Copy paired 2-camera OpenCap IK if available
             src_oc = os.path.join(opencap_dir, f"{trial_name}.mot")
             dst_oc = os.path.join(trial_out_dir, "ik_opencap_2cam.mot")
             has_oc = os.path.exists(src_oc)

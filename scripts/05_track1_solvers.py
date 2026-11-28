@@ -1,16 +1,5 @@
-"""
-Step 7 (Track 1): Real-Time Speed & Fast Sampling Benchmark
-===========================================================
-Compares two ODE diffusion samplers across 7 step counts (N = 50 -> 1) WITHOUT
-retraining any model weights or touching the upstream seminar_gaitdiffusion/ repo:
-
-  1. 1st-Order DDIM (Song et al., 2021) — GaitDynamics default sampler
-  2. 2nd-Order DPM-Solver++(2M) (Lu et al., 2022) — higher-order multistep solver
-     for clean-data (x0) prediction, using the EXACT same 1 network pass per step.
-
-Evaluates on all 60 in-distribution gait trials (30 walking + 30 walkingTS,
-10 unseen subjects) from datasets/modified/uhlrich2023_clean/, averaged over
-3 independent random seeds (0, 1, 2) per (solver, N) pair.
+"""Compare DDIM and DPM-Solver++(2M) across step counts N in {50, 25, 15, 10, 5, 2, 1}
+on the 60 walking and trunk-sway trials (3 seeds per configuration).
 """
 import itertools
 import json
@@ -26,59 +15,41 @@ import numpy as np
 import pandas as pd
 import torch
 
-# Add experiments/ root to path so we can import our shared config & helpers
 EXP_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, EXP_ROOT)
 import utils
 
-# =============================================================================
-# 1. TWO STANDALONE SAMPLERS (calling pretrained diffusion.model_predictions)
-# =============================================================================
 
 @torch.no_grad()
 def inpaint_ddim_n_steps(diffusion, shape, constraint, n_steps: int):
-    """
-    1st-Order DDIM Inpainting with configurable step count `n_steps`.
-    Exact same math as upstream gait_dynamics.py:455-491, except `n_steps`
-    is no longer hardcoded to 50.
-    """
+    """DDIM inpainting with configurable step count."""
     batch = shape[0]
     device = diffusion.betas.device
-    total_timesteps = diffusion.n_timestep  # 1000
+    total_timesteps = diffusion.n_timestep
 
-    # Build descending schedule from t=999 down to t=-1 in `n_steps` jumps.
-    # Example (n_steps=5): [999, 749, 499, 249, 0, -1]
     times = torch.linspace(-1, total_timesteps - 1, steps=n_steps + 1)
     times = list(reversed(times.int().tolist()))
     time_pairs = list(itertools.pairwise(times))
 
-    # Start from pure Gaussian noise; observed joints will be blended in via `mask`
     x = torch.randn(shape, device=device)
     cond = constraint["cond"].to(device)
-    mask = constraint["mask"].to(device)    # 1 = known joint, 0 = hidden (knees/GRF)
-    value = constraint["value"].to(device)  # ground-truth normalized motion window
+    mask = constraint["mask"].to(device)
+    value = constraint["value"].to(device)
 
     for t_cur, t_next in time_pairs:
         time_cond = torch.full((batch,), t_cur, device=device, dtype=torch.long)
-
-        # Single neural-network forward pass -> predicts clean motion `x_start` (x0)
-        # and implied noise `pred_noise`
         pred_noise, x_start, *_ = diffusion.model_predictions(
             x, cond, time_cond, clip_x_start=diffusion.clip_denoised
         )
 
-        # Final step: return the clean prediction directly
         if t_next < 0:
             return x_start
 
-        # Deterministic DDIM (eta=0) step from t_cur -> t_next:
-        #   x_{next} = sqrt(alpha_next) * x0_pred + sqrt(1 - alpha_next) * eps_pred
         alpha_next = diffusion.alphas_cumprod[t_next]
         c = (1.0 - alpha_next).clamp(min=0.0).sqrt()
         x = x_start * alpha_next.sqrt() + c * pred_noise
 
-        # Inpainting constraint: replace known joints (mask=1) with noisy ground truth
-        # at noise level `t_next`, keeping generated hidden joints where mask=0
+        # Replace unmasked channels with noisy ground truth at t_next
         timesteps_next = torch.full((batch,), t_next, device=device, dtype=torch.long)
         value_noisy = diffusion.q_sample(value, timesteps_next) if (t_cur > 0) else x
         x = value_noisy * mask + (1.0 - mask) * x
@@ -88,26 +59,15 @@ def inpaint_ddim_n_steps(diffusion, shape, constraint, n_steps: int):
 
 @torch.no_grad()
 def inpaint_dpm_solver_pp_2m(diffusion, shape, constraint, n_steps: int):
-    """
-    2nd-Order Multistep DPM-Solver++(2M) for x0-prediction (Lu et al., 2022).
-
-    Why it can beat DDIM at low steps (N=5, 10) at ZERO extra latency:
-      - Still makes only 1 neural-network call per step.
-      - Works in log-SNR coordinates: lambda(t) = log(alpha_t / sigma_t).
-      - Uses BOTH the current clean prediction x0_cur and the previous step's
-        x0_prev to estimate trajectory curvature (2nd-order multistep update):
-            D_i = (1 + 1/(2*r_i)) * x0_cur - (1/(2*r_i)) * x0_prev
-    """
+    """2nd-order multistep DPM-Solver++(2M) for x0-prediction (Lu et al., 2022)."""
     batch = shape[0]
     device = diffusion.betas.device
-    total_timesteps = diffusion.n_timestep  # 1000
+    total_timesteps = diffusion.n_timestep
 
-    # Same descending time schedule as DDIM for an apples-to-apples comparison
     times = torch.linspace(-1, total_timesteps - 1, steps=n_steps + 1)
     times = list(reversed(times.int().tolist()))
     time_pairs = list(itertools.pairwise(times))
 
-    # Precompute signal scale (alpha), noise scale (sigma), and log-SNR (lambda)
     alpha_bar = diffusion.alphas_cumprod.clamp(min=1e-8, max=1.0 - 1e-8)
     alphas = alpha_bar.sqrt()
     sigmas = (1.0 - alpha_bar).sqrt()
@@ -123,23 +83,18 @@ def inpaint_dpm_solver_pp_2m(diffusion, shape, constraint, n_steps: int):
 
     for step_idx, (t_cur, t_next) in enumerate(time_pairs):
         time_cond = torch.full((batch,), t_cur, device=device, dtype=torch.long)
-
-        # Single neural-network forward pass -> clean data estimate x0_cur
         _, x0_cur, *_ = diffusion.model_predictions(
             x, cond, time_cond, clip_x_start=diffusion.clip_denoised
         )
 
-        # Final step: return clean x0 directly
         if t_next < 0:
             return x0_cur
 
-        # Log-SNR step size h_i = lambda(t_next) - lambda(t_cur) > 0
         lam_cur = lambdas[t_cur]
         lam_next = lambdas[t_next]
         h_i = lam_next - lam_cur
 
-        # 1st step has no history -> use 1st-order DPM-Solver++(1);
-        # subsequent steps use 2nd-order multistep extrapolation D_i
+        # 1st step uses first-order update; remaining steps use 2nd-order multistep update
         if prev_x0 is None or step_idx == 0:
             D_i = x0_cur
         else:
@@ -147,16 +102,12 @@ def inpaint_dpm_solver_pp_2m(diffusion, shape, constraint, n_steps: int):
             r_i = h_prev / h_i.clamp(min=1e-6)
             D_i = (1.0 + 0.5 / r_i) * x0_cur - (0.5 / r_i) * prev_x0
 
-        # Exact exponential integrator step in log-SNR space:
-        #   x_{next} = (sigma_next / sigma_cur) * x_cur - alpha_next * (exp(-h_i) - 1) * D_i
         sigma_ratio = sigmas[t_next] / sigmas[t_cur]
         x = sigma_ratio * x - alphas[t_next] * (torch.exp(-h_i) - 1.0) * D_i
 
-        # Save history for next 2nd-order step
         prev_x0 = x0_cur
         prev_t = t_cur
 
-        # Inpainting constraint: blend known joints at noise level t_next
         timesteps_next = torch.full((batch,), t_next, device=device, dtype=torch.long)
         value_noisy = diffusion.q_sample(value, timesteps_next) if (t_cur > 0) else x
         x = value_noisy * mask + (1.0 - mask) * x
@@ -170,12 +121,8 @@ SOLVER_REGISTRY = {
 }
 
 
-# =============================================================================
-# 2. WARMED SINGLE-WINDOW GPU LATENCY BENCHMARK
-# =============================================================================
-
 def benchmark_latency(opt, refinement_model, diffusion_model, solver_name, n_steps, warmup=3, n_runs=20):
-    """Measure clean single-window (batch=1, 150 frames) GPU latency in milliseconds."""
+    """Measure single-window (batch=1, 150 frames) GPU latency in milliseconds."""
     solver_fn = SOLVER_REGISTRY[solver_name]
     D = len(opt.model_states_column_names)
     st = torch.zeros((1, opt.window_len, D), dtype=torch.float32)
@@ -186,7 +133,6 @@ def benchmark_latency(opt, refinement_model, diffusion_model, solver_name, n_ste
     cond = torch.ones([6])
     constraint = {"mask": mk, "value": st, "cond": cond}
 
-    # Warmup GPU kernels so first-call compilation overhead is excluded
     for _ in range(warmup):
         _ = solver_fn(diffusion_model.diffusion, st.shape, constraint, n_steps)
         _ = refinement_model.eval_loop(opt, st, mk, num_of_generation_per_window=1)
@@ -219,17 +165,12 @@ def benchmark_latency(opt, refinement_model, diffusion_model, solver_name, n_ste
     }
 
 
-# =============================================================================
-# 3. SINGLE-TRIAL INFERENCE USING CHOSEN SOLVER & STEP COUNT
-# =============================================================================
-
 def run_trial_with_solver(gd, opt, skel, refinement_model, diffusion_model, trial_cache,
                           solver_name: str, n_steps: int, masked_cols: list, stride: int = 50):
-    """Mask bilateral knees in memory -> run chosen ODE solver -> run Force Refinement."""
+    """Mask bilateral knees, run diffusion inpainting, and predict forces with refinement model."""
     solver_fn = SOLVER_REGISTRY[solver_name]
     norm_pose = trial_cache["norm_pose"]
 
-    # Unmask all kinematics EXCEPT bilateral knees (and their angular velocities)
     col_loc_to_unmask = list(opt.kinematic_diffusion_col_loc)
     for col in masked_cols:
         idx = opt.model_states_column_names.index(col)
@@ -240,22 +181,18 @@ def run_trial_with_solver(gd, opt, skel, refinement_model, diffusion_model, tria
         norm_pose, opt, col_loc_to_unmask, stride=stride
     )
 
-    # Stage 1: Diffusion inpainting (DDIM or DPM-Solver++ at `n_steps`)
     cond = torch.ones([6])
     constraint = {"mask": masks, "value": state_true.clone(), "cond": cond}
     samples = solver_fn(diffusion_model.diffusion, state_true.shape, constraint, n_steps)
     state_inpainted = state_true * masks + (1.0 - masks) * samples.to(state_true.device)
 
-    # Unmask all kinematics (now including reconstructed knees) on valid non-padded frames
     valid_frames = (masks.sum(dim=2, keepdim=True) > 0).float()
     masks_for_ref = torch.zeros_like(masks)
     masks_for_ref[:, :, opt.kinematic_diffusion_col_loc] = 1.0
     masks_for_ref = masks_for_ref * valid_frames
 
-    # Stage 2: Force Refinement Transformer (1 fast pass)
     state_pred = refinement_model.eval_loop(opt, state_inpainted, masks_for_ref, num_of_generation_per_window=1)[0]
 
-    # Stitch overlapping windows back into trial length and convert back to OpenSim units (rad, N)
     L = norm_pose.shape[0]
     results_pred, _ = gd.convert_overlapped_list_to_array(L, state_pred, s_list, e_list)
     height_m = trial_cache["height_m"]
@@ -273,10 +210,6 @@ def run_trial_with_solver(gd, opt, skel, refinement_model, diffusion_model, tria
     results_pred[:, -6:-3] *= weight_kg
     return pd.DataFrame(results_pred, columns=opt.osim_dof_columns)
 
-
-# =============================================================================
-# 4. 3-PANEL PARETO VISUALIZATION (LATENCY VS. ACCURACY & SMOOTHNESS)
-# =============================================================================
 
 def plot_pareto(summary_rows: list, cfg: dict, fig_path: str):
     df = pd.DataFrame(summary_rows)
@@ -343,10 +276,6 @@ def plot_pareto(summary_rows: list, cfg: dict, fig_path: str):
     plt.savefig(fig_path, dpi=150)
 
 
-# =============================================================================
-# 5. MAIN BENCHMARK LOOP
-# =============================================================================
-
 def main():
     cfg = utils.load_config()
     example_dir = cfg["paths"]["example_dir"]
@@ -368,7 +297,7 @@ def main():
     refinement_model = gd.BaselineModel(opt, gd.TransformerEncoderArchitecture)
     diffusion_model = gd.MotionModel(opt)
 
-    # Load all 60 in-distribution gait trials ONCE into memory (fast & clean)
+    # Load all 60 in-distribution gait trials into memory
     manifest = pd.read_csv(os.path.join(clean_dir, "manifest.csv"))
     gait_df = manifest[manifest["in_distribution"] == True].reset_index(drop=True)
     print(f"Caching {len(gait_df)} in-distribution gait trials (10 unseen subjects)...")

@@ -1,8 +1,4 @@
-"""
-Step 6C: Seed-Sensitivity Verification (5 independent seeds: 0, 1, 2, 3, 4)
-across all 60 in-distribution gait trials (30 walking + 30 walkingTS, 10 unseen subjects)
-at 50 DDIM steps with bilateral knee masking.
-"""
+"""Check seed sensitivity (5 random seeds) across the 60 walking and trunk-sway trials."""
 import importlib.util
 import json
 import os
@@ -96,7 +92,7 @@ def main():
     csv_path = os.path.join(OUT_DIR, "step6c_seed_sensitivity.csv")
     df.to_csv(csv_path, index=False)
 
-    # 1. Per-seed cohort means
+    # Per-seed cohort averages
     per_seed = {}
     for seed in SEEDS:
         sub = df[df["seed"] == seed]
@@ -107,11 +103,11 @@ def main():
             "walkingTS_knee_rmse_deg": round(float(sub[sub["task_group"] == "walkingTS"]["mean_knee_rmse_deg"].mean()), 3),
         }
 
-    # 2. Cohort-level SD across the 5 seed means
+    # Standard deviation across seeds
     seed_means_knee = [per_seed[f"seed_{s}"]["all_gait_knee_rmse_deg"] for s in SEEDS]
     seed_means_grf = [per_seed[f"seed_{s}"]["all_gait_vy_mae_bw"] for s in SEEDS]
 
-    # 3. Within-trial seed-to-seed SD (how much a single trial fluctuates across 5 noise draws)
+    # Within-trial seed variability
     within = df.groupby(["trial_uid", "task_group"]).agg(
         knee_sd=("mean_knee_rmse_deg", "std"),
         knee_range=("mean_knee_rmse_deg", lambda x: x.max() - x.min()),

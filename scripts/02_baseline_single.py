@@ -1,6 +1,4 @@
-"""
-Step 6: Baseline 50-step Verification on Held-Out Test Subject (Uhlrich et al. 2023, subject2/walking1).
-"""
+"""Single-trial 50-step DDIM baseline check on Uhlrich et al. 2023 (subject2/walking1)."""
 import copy
 import json
 import os
@@ -28,7 +26,7 @@ os.makedirs(FIGURES_DIR, exist_ok=True)
 
 
 def load_gait_dynamics_module():
-    """Load example_usage/gait_dynamics.py definitions without triggering usr_inputs()."""
+    """Import gait_dynamics.py definitions without running its CLI prompt."""
     gd_path = os.path.join(EXAMPLE_DIR, "gait_dynamics.py")
     with open(gd_path, "r") as f:
         src = f.read()
@@ -225,7 +223,7 @@ def main():
     _, ik_gt_df = read_mot(ik_path)
     _, grf_gt_df = read_mot(grf_path)
 
-    # Create masked-knee copy in experiments/outputs/ (never touching test_data/ or seminar_gaitdiffusion/)
+    # Save temporary file with knee columns removed
     masked_ik_path = os.path.join(OUT_DIR, f"{subject}_{trial}_masked_knees.mot")
     write_masked_mot(ik_path, masked_ik_path, ["knee_angle_r", "knee_angle_l"])
 

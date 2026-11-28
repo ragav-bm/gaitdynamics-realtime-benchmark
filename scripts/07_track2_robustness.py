@@ -1,14 +1,6 @@
-"""
-Step 8 (Track 2): Focused Out-of-Lab Sensor Robustness (2 High-Impact Comparisons)
-==================================================================================
-Evaluates GaitDynamics across all 60 unseen in-distribution gait trials
-(30 walking + 30 walkingTS, 10 subjects) on TWO focused real-world modalities:
-
-  1. REAL 2-Camera Smartphone Video (`ik_opencap_2cam.mot`) vs. Clean Lab Mocap
-     (zero synthetic assumptions — authentic out-of-lab camera accuracy!)
-  2. Wearable IMU Mounting Bias + Gyro Drift (3 clean levels: Mild 2°+1°/s,
-     Moderate 5°+3°/s, Severe 10°+5°/s) injected on raw OpenSim angles BEFORE
-     preprocessing so 6D rotations and angular velocities remain consistent.
+"""Evaluate sensor robustness across the 60 walking and trunk-sway trials:
+1. Paired 2-camera OpenCap video kinematics vs. optical motion capture.
+2. Synthetic IMU mounting offset and linear drift added to joint angles before preprocessing.
 """
 import json
 import os
@@ -27,7 +19,7 @@ EXP_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, EXP_ROOT)
 import utils
 
-# 18 lower-limb joint angles perturbed in Comparison 2 (IMU Bias + Gyro Drift)
+# Lower-limb and lumbar joint angles perturbed in the IMU drift test
 ANGLE_COLS = [
     "pelvis_tilt", "pelvis_list", "pelvis_rotation",
     "hip_flexion_r", "hip_adduction_r", "hip_rotation_r",
@@ -38,13 +30,9 @@ ANGLE_COLS = [
 ]
 
 
-# =============================================================================
-# 1. WEARABLE IMU BIAS + DRIFT PERTURBATION (ON RAW OPENSIM ANGLES)
-# =============================================================================
-
 def add_imu_bias_and_drift(ik_df: pd.DataFrame, bias_deg: float, drift_deg_s: float,
                            rng: np.random.Generator) -> pd.DataFrame:
-    """Add independent random-sign static strap offset b0 + linear gyro drift r*t."""
+    """Add static offset b0 and linear drift r*t to joint angle columns."""
     drifted = ik_df.copy()
     t = drifted["time"].values - drifted["time"].values[0]
     for col in ANGLE_COLS:
@@ -55,12 +43,8 @@ def add_imu_bias_and_drift(ik_df: pd.DataFrame, bias_deg: float, drift_deg_s: fl
     return drifted
 
 
-# =============================================================================
-# 2. FORCE PREDICTION PIPELINE (PREPROCESS -> REFINEMENT -> OPENSIM GRFs)
-# =============================================================================
-
 def run_grf_from_ik(gd, opt, skel, refinement_model, ik_df, in_deg, height_m, weight_kg, stride=50):
-    """Preprocess raw/OpenCap/drifted IK -> Force Refinement -> predicted GRFs in Newtons."""
+    """Run preprocessing and force refinement on an IK dataframe."""
     norm_pose, rot_mat, pos_vec = utils.preprocess_trial_to_model_tensor(
         gd, opt, refinement_model.normalizer, ik_df, in_deg, height_m, 0.0
     )
@@ -83,16 +67,12 @@ def run_grf_from_ik(gd, opt, skel, refinement_model, ik_df, in_deg, height_m, we
     return pd.DataFrame(results_pred, columns=opt.osim_dof_columns)
 
 
-# =============================================================================
-# 3. 2-PANEL PRESENTATION FIGURE
-# =============================================================================
-
 def plot_track2_two_panel(summary: dict, fig_path: str):
     fig, axes = plt.subplots(1, 2, figsize=(12.5, 4.8))
     clean = summary["clean_mocap_baseline"]
     oc = summary["comparison1_real_opencap_2cam"]
 
-    # --- Panel A: Comparison 1 — Real 2-iPhone Smartphone Video vs. Lab Mocap ---
+    # Panel A: OpenCap 2-camera video vs. lab mocap
     labels_a = ["Lab Mocap\n(Optical Vicon)", "Real 2-iPhone Video\n(OpenCap)"]
     means_a = [clean["vgrf_mae_mean"], oc["vgrf_mae_mean"]]
     sds_a = [clean["vgrf_mae_sd"], oc["vgrf_mae_sd"]]
@@ -112,7 +92,7 @@ def plot_track2_two_panel(summary: dict, fig_path: str):
     axes[0].legend(fontsize=8, loc="upper left")
     axes[0].grid(True, axis="y", alpha=0.3)
 
-    # --- Panel B: Comparison 2 — Wearable IMU Mounting Bias + Gyro Drift ---
+    # Panel B: IMU mounting bias + linear drift
     imu_rows = summary["comparison2_imu_bias_drift"]
     labels_b = ["Clean\nMocap"] + [r["label"] for r in imu_rows]
     means_b = [clean["vgrf_mae_mean"]] + [r["vgrf_mae_mean"] for r in imu_rows]
@@ -139,10 +119,6 @@ def plot_track2_two_panel(summary: dict, fig_path: str):
     plt.tight_layout(rect=[0, 0, 1, 0.93])
     plt.savefig(fig_path, dpi=150)
 
-
-# =============================================================================
-# 4. MAIN BENCHMARK
-# =============================================================================
 
 def main():
     cfg = utils.load_config()
@@ -187,7 +163,7 @@ def main():
     t0 = time.perf_counter()
     all_rows, summary = [], {}
 
-    # --- Reference: Clean Lab Mocap ---
+    # Clean lab mocap reference
     v_c, p_c, r_c = [], [], []
     for tc in trials:
         pred = run_grf_from_ik(gd, opt, skels[tc["subject"]], refinement_model,
@@ -203,7 +179,7 @@ def main():
     }
     print(f"[Clean Lab Mocap]          vGRF MAE = {summary['clean_mocap_baseline']['vgrf_mae_mean']:5.2f} ± {summary['clean_mocap_baseline']['vgrf_mae_sd']:.2f}% BW | r = {summary['clean_mocap_baseline']['vgrf_corr_mean']:.4f}")
 
-    # --- Comparison 1: REAL 2-Camera Smartphone Video (OpenCap) ---
+    # Comparison 1: 2-camera OpenCap video
     v_o, p_o, r_o, k_diff = [], [], [], []
     for tc in trials:
         oc_df = tc["oc_df"]
@@ -233,7 +209,7 @@ def main():
     oc_s = summary["comparison1_real_opencap_2cam"]
     print(f"[Comp 1: Real 2-iPhone]    vGRF MAE = {oc_s['vgrf_mae_mean']:5.2f} ± {oc_s['vgrf_mae_sd']:.2f}% BW | r = {oc_s['vgrf_corr_mean']:.4f} | Input Knee Diff = {oc_s['input_knee_diff_vs_mocap_deg']:.2f}°")
 
-    # --- Comparison 2: Wearable IMU Mounting Bias + Gyro Drift (3 levels) ---
+    # Comparison 2: IMU mounting bias and drift
     summary["comparison2_imu_bias_drift"] = []
     for label, bias_d, drift_r in [("Mild\n2°+1°/s", 2.0, 1.0), ("Moderate\n5°+3°/s", 5.0, 3.0), ("Severe\n10°+5°/s", 10.0, 5.0)]:
         rng = np.random.default_rng(100)
