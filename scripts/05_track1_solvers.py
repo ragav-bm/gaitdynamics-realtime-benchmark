@@ -1,5 +1,10 @@
-"""Compare DDIM and DPM-Solver++(2M) across step counts N in {50, 25, 15, 10, 5, 2, 1}
-on the 60 walking and trunk-sway trials (3 seeds per configuration).
+"""Track 1A: Compare DDIM and 2nd-order DPM-Solver++(2M) across step counts N in {50, 25, 15, 10, 5, 2, 1}.
+
+Inputs:
+    config.yaml, datasets/modified/uhlrich2023_clean/ (60 unseen gait trials), pretrained checkpoints.
+Outputs:
+    results/metrics/step7_track1_per_trial.csv, results/metrics/step7_track1_summary.json,
+    results/figures/step7_pareto_speed_vs_accuracy.png.
 """
 import itertools
 import json
@@ -68,6 +73,7 @@ def inpaint_dpm_solver_pp_2m(diffusion, shape, constraint, n_steps: int):
     times = list(reversed(times.int().tolist()))
     time_pairs = list(itertools.pairwise(times))
 
+    # Log-SNR schedule: alpha = sqrt(alpha_bar), sigma = sqrt(1 - alpha_bar), lambda = log(alpha / sigma)
     alpha_bar = diffusion.alphas_cumprod.clamp(min=1e-8, max=1.0 - 1e-8)
     alphas = alpha_bar.sqrt()
     sigmas = (1.0 - alpha_bar).sqrt()
@@ -92,9 +98,9 @@ def inpaint_dpm_solver_pp_2m(diffusion, shape, constraint, n_steps: int):
 
         lam_cur = lambdas[t_cur]
         lam_next = lambdas[t_next]
-        h_i = lam_next - lam_cur
+        h_i = lam_next - lam_cur  # Log-SNR step size (> 0 along reverse path)
 
-        # 1st step uses first-order update; remaining steps use 2nd-order multistep update
+        # 1st step reduces to DDIM; remaining steps reuse prev_x0 for 2nd-order curvature (no extra NFE)
         if prev_x0 is None or step_idx == 0:
             D_i = x0_cur
         else:
@@ -102,12 +108,14 @@ def inpaint_dpm_solver_pp_2m(diffusion, shape, constraint, n_steps: int):
             r_i = h_prev / h_i.clamp(min=1e-6)
             D_i = (1.0 + 0.5 / r_i) * x0_cur - (0.5 / r_i) * prev_x0
 
+        # Exponential integrator update (Lu et al., 2022, Algorithm 2)
         sigma_ratio = sigmas[t_next] / sigmas[t_cur]
         x = sigma_ratio * x - alphas[t_next] * (torch.exp(-h_i) - 1.0) * D_i
 
         prev_x0 = x0_cur
         prev_t = t_cur
 
+        # Blend forward-diffused known joints back into unmasked channels
         timesteps_next = torch.full((batch,), t_next, device=device, dtype=torch.long)
         value_noisy = diffusion.q_sample(value, timesteps_next) if (t_cur > 0) else x
         x = value_noisy * mask + (1.0 - mask) * x
@@ -212,6 +220,7 @@ def run_trial_with_solver(gd, opt, skel, refinement_model, diffusion_model, tria
 
 
 def plot_pareto(summary_rows: list, cfg: dict, fig_path: str):
+    """Plot 3-panel Track 1A speed vs. knee RMSE, vertical GRF MAE, and jerk RMS Pareto curves."""
     df = pd.DataFrame(summary_rows)
     _fig, axes = plt.subplots(1, 3, figsize=(15, 4.6))
 
@@ -277,6 +286,7 @@ def plot_pareto(summary_rows: list, cfg: dict, fig_path: str):
 
 
 def main():
+    """Run the 2,520-trial Track 1A solver x step-count sweep and save metrics and Pareto plot."""
     cfg = utils.load_config()
     example_dir = cfg["paths"]["example_dir"]
     clean_dir = cfg["paths"]["clean_dataset_dir"]

@@ -1,4 +1,10 @@
-"""Check seed sensitivity (5 random seeds) across the 60 walking and trunk-sway trials."""
+"""Evaluate 5-seed diffusion sampling stability across all 60 unseen gait trials.
+
+Inputs:
+    config.yaml, datasets/modified/uhlrich2023_clean/ (60 walking/walkingTS trials), pretrained checkpoints.
+Outputs:
+    results/metrics/step6c_seed_sensitivity.csv, results/metrics/step6c_seed_sensitivity.json.
+"""
 import importlib.util
 import json
 import os
@@ -27,10 +33,12 @@ SEEDS = CFG["track1"]["seed_check_seeds"]
 
 
 def set_all_seeds(seed: int):
+    """Set all random number generator seeds via shared utils."""
     utils.set_all_seeds(seed)
 
 
 def main():
+    """Run 50-step DDIM with masked knees across 5 random seeds (0..4) and report seed variance."""
     os.chdir(EXAMPLE_DIR)
     gd = s6b.load_gait_dynamics_module()
 

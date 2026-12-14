@@ -1,6 +1,15 @@
-"""Evaluate sensor robustness across the 60 walking and trunk-sway trials:
-1. Paired 2-camera OpenCap video kinematics vs. optical motion capture.
-2. Synthetic IMU mounting offset and linear drift added to joint angles before preprocessing.
+"""Track 2: Evaluate out-of-lab sensor robustness across all 60 unseen gait trials.
+
+Compares:
+    1. Paired real 2-camera smartphone video kinematics (OpenCap) vs. optical motion capture.
+    2. Synthetic wearable IMU mounting offset and linear drift injected before preprocessing.
+
+Inputs:
+    config.yaml, datasets/modified/uhlrich2023_clean/ (60 gait trials: Mocap IK, OpenCap 2-cam IK, 100 Hz GRF),
+    and Stage 2 Force Refinement checkpoint (GaitDynamicsRefinement.pt).
+Outputs:
+    results/metrics/step8_track2_per_trial.csv, results/metrics/step8_track2_summary.json,
+    results/figures/step8_track2_robustness.png.
 """
 import json
 import os
@@ -32,11 +41,12 @@ ANGLE_COLS = [
 
 def add_imu_bias_and_drift(ik_df: pd.DataFrame, bias_deg: float, drift_deg_s: float,
                            rng: np.random.Generator) -> pd.DataFrame:
-    """Add static offset b0 and linear drift r*t to joint angle columns."""
+    """Add random-sign static mounting bias b0 and linear drift r*t to the 18 lower-limb/lumbar angles."""
     drifted = ik_df.copy()
     t = drifted["time"].values - drifted["time"].values[0]
     for col in ANGLE_COLS:
         if col in drifted.columns:
+            # Draw independent random polarities s_b, s_r in {-1, +1} per joint (Eq. 2)
             sign_b = rng.choice([-1.0, 1.0])
             sign_r = rng.choice([-1.0, 1.0])
             drifted[col] = drifted[col].values + sign_b * bias_deg + sign_r * drift_deg_s * t
@@ -68,6 +78,7 @@ def run_grf_from_ik(gd, opt, skel, refinement_model, ik_df, in_deg, height_m, we
 
 
 def plot_track2_two_panel(summary: dict, fig_path: str):
+    """Plot 2-panel Track 2 vertical GRF MAE comparison (real 2-iPhone video & wearable IMU drift)."""
     fig, axes = plt.subplots(1, 2, figsize=(12.5, 4.8))
     clean = summary["clean_mocap_baseline"]
     oc = summary["comparison1_real_opencap_2cam"]
@@ -121,6 +132,7 @@ def plot_track2_two_panel(summary: dict, fig_path: str):
 
 
 def main():
+    """Run Clean Mocap, real 2-iPhone OpenCap, and 3-level IMU drift evaluations on all 60 gait trials."""
     cfg = utils.load_config()
     example_dir = cfg["paths"]["example_dir"]
     clean_dir = cfg["paths"]["clean_dataset_dir"]

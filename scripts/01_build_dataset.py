@@ -1,7 +1,9 @@
-"""Prepare the Uhlrich et al. 2023 validation trials (10 subjects, 160 trials).
+"""Build the clean, grouped Uhlrich et al. (2023) benchmark dataset (10 subjects, 160 trials).
 
-Copies Mocap IK, resamples 2000 Hz force plate data to 100 Hz, and links paired
-2-camera OpenCap IK files.
+Inputs:
+    datasets/original/uhlrich2023/ (Mocap IK, 2000 Hz ForceData, 2-camera OpenCap IK, scaled .osim, YAML).
+Outputs:
+    datasets/modified/uhlrich2023_clean/ (task-grouped trials, 100 Hz GRFs, models/, manifest.csv, manifest.json).
 """
 import glob
 import os
@@ -12,16 +14,21 @@ import numpy as np
 import pandas as pd
 import yaml
 
-WORKSPACE = "/home/robolab-1/workspaces/gaitDynamics"
-REPO_DIR = os.path.join(WORKSPACE, "seminar_gaitdiffusion")
-SRC_DIR = os.path.join(WORKSPACE, "datasets", "original", "uhlrich2023")
-OUT_DIR = os.path.join(WORKSPACE, "datasets", "modified", "uhlrich2023_clean")
+EXP_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, EXP_ROOT)
+import utils
+
+CFG = utils.load_config()
+REPO_DIR = CFG["paths"]["upstream_repo"]
+SRC_DIR = CFG["paths"]["raw_uhlrich_dir"]
+OUT_DIR = CFG["paths"]["clean_dataset_dir"]
 
 sys.path.insert(0, REPO_DIR)
 from consts import OSIM_DOF_ALL, WEIGHT_KG_OVERWRITE
 
 
 def classify_trial(trial_name: str):
+    """Map trial filename prefix to (task_group, in_distribution_flag)."""
     if trial_name.startswith("walkingTS"):
         return "walkingTS", True
     if trial_name.startswith("walking"):
@@ -36,6 +43,7 @@ def classify_trial(trial_name: str):
 
 
 def read_mot(path: str):
+    """Read an OpenSim .mot file into a pandas DataFrame."""
     with open(path, "r", errors="replace") as f:
         for idx, line in enumerate(f, 1):
             if "endheader" in line:
@@ -48,6 +56,7 @@ def read_mot(path: str):
 
 
 def write_grf_100hz_mot(df_out: pd.DataFrame, dst_path: str):
+    """Write 100 Hz resampled ground reaction forces in OpenSim .mot format."""
     n_rows, n_cols = df_out.shape
     header = (
         f"GroundReactionForces_100Hz\n"
@@ -63,6 +72,7 @@ def write_grf_100hz_mot(df_out: pd.DataFrame, dst_path: str):
 
 
 def main():
+    """Audit all 10 unseen subjects, align 100 Hz GRFs and OpenCap IK, and write manifest files."""
     os.makedirs(OUT_DIR, exist_ok=True)
     models_dir = os.path.join(OUT_DIR, "models")
     os.makedirs(models_dir, exist_ok=True)

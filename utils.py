@@ -1,4 +1,10 @@
-"""Shared utilities for GaitDynamics evaluation scripts."""
+"""Shared utilities for GaitDynamics evaluation scripts.
+
+Inputs:
+    config.yaml, OpenSim .mot kinematics/GRF files, and pretrained GaitDynamics checkpoints.
+Outputs:
+    Normalized model tensors, overlapping/padded windows, and biomechanical accuracy/plausibility metrics.
+"""
 import os
 import random
 import sys
@@ -12,18 +18,42 @@ import yaml
 EXP_ROOT = os.path.dirname(os.path.abspath(__file__))
 
 
+def _resolve_path(base_dir: str, raw_path: str, env_var: str | None = None) -> str:
+    """Resolve a config path relative to base_dir, with optional env-var override."""
+    override = os.environ.get(env_var) if env_var else None
+    p = override if override else raw_path
+    p = os.path.expanduser(p)
+    return os.path.abspath(p if os.path.isabs(p) else os.path.join(base_dir, p))
+
+
 def load_config(config_path: str | None = None) -> dict:
+    """Load YAML experiment configuration and resolve all paths portably."""
     path = config_path or os.path.join(EXP_ROOT, "config.yaml")
+    base_dir = os.path.dirname(os.path.abspath(path))
     with open(path, "r") as f:
         cfg = yaml.safe_load(f)
-    cfg["paths"]["metrics_dir"] = os.path.join(EXP_ROOT, cfg["paths"]["metrics_dir"])
-    cfg["paths"]["figures_dir"] = os.path.join(EXP_ROOT, cfg["paths"]["figures_dir"])
-    os.makedirs(cfg["paths"]["metrics_dir"], exist_ok=True)
-    os.makedirs(cfg["paths"]["figures_dir"], exist_ok=True)
+
+    paths = cfg["paths"]
+    paths["workspace"] = _resolve_path(base_dir, paths["workspace"], "GAITDYNAMICS_WORKSPACE")
+    paths["upstream_repo"] = _resolve_path(base_dir, paths["upstream_repo"], "GAITDYNAMICS_REPO")
+    paths["example_dir"] = _resolve_path(
+        base_dir,
+        os.path.join(paths["upstream_repo"], "example_usage")
+        if os.environ.get("GAITDYNAMICS_REPO")
+        else paths["example_dir"],
+    )
+    paths["raw_uhlrich_dir"] = _resolve_path(base_dir, paths["raw_uhlrich_dir"], "UHLRICH_RAW_DIR")
+    paths["clean_dataset_dir"] = _resolve_path(base_dir, paths["clean_dataset_dir"], "UHLRICH_CLEAN_DIR")
+    paths["metrics_dir"] = _resolve_path(base_dir, paths["metrics_dir"])
+    paths["figures_dir"] = _resolve_path(base_dir, paths["figures_dir"])
+
+    os.makedirs(paths["metrics_dir"], exist_ok=True)
+    os.makedirs(paths["figures_dir"], exist_ok=True)
     return cfg
 
 
 def set_all_seeds(seed: int):
+    """Fix PyTorch, CUDA, NumPy, and Python random seeds for reproducibility."""
     torch.manual_seed(seed)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
@@ -52,6 +82,7 @@ def load_gait_dynamics_module(example_dir: str):
 
 
 def read_mot(path: str):
+    """Parse an OpenSim .mot file into a DataFrame and return (df, in_degrees)."""
     in_deg = False
     end_line = None
     with open(path, "r", errors="replace") as f:
@@ -68,7 +99,7 @@ def read_mot(path: str):
 
 
 def preprocess_trial_to_model_tensor(gd, opt, normalizer, ik_df, in_deg, height_m, treadmill_speed=0.0):
-    """Convert raw OpenSim IK dataframe to normalized model input tensor."""
+    """Convert raw OpenSim IK dataframe to normalized 63-channel model input tensor."""
     poses_df = ik_df.copy()
     sampling_rate = round((poses_df.shape[0] - 1) / (poses_df["time"].iloc[-1] - poses_df["time"].iloc[0]))
     angle_scale = (np.pi / 180.0) if in_deg else 1.0
@@ -76,6 +107,7 @@ def preprocess_trial_to_model_tensor(gd, opt, normalizer, ik_df, in_deg, height_
     poses_df = poses_df.astype(float)
     col_list = list(poses_df.columns)
     col_loc = [col_list.index(col) for col in gd.OSIM_DOF_ALL[:23]]
+    # Convert rotational DoFs to radians while leaving pelvis translations in meters
     angle_col_loc = [
         col_list.index(col)
         for col in gd.OSIM_DOF_ALL[:23]
@@ -84,6 +116,7 @@ def preprocess_trial_to_model_tensor(gd, opt, normalizer, ik_df, in_deg, height_
     poses_df.iloc[:, angle_col_loc] = poses_df.iloc[:, angle_col_loc] * angle_scale
     poses = poses_df.values[:, col_loc]
 
+    # Zero-pad the 12 kinetic channels so ground-truth forces never leak into inputs
     states = np.concatenate([np.array(poses), np.zeros([poses_df.shape[0], 12])], axis=1)
     states_aligned, rot_mat = gd.align_moving_direction(states, opt.osim_dof_columns)
     if states_aligned is False:
@@ -91,6 +124,7 @@ def preprocess_trial_to_model_tensor(gd, opt, normalizer, ik_df, in_deg, height_
     else:
         states = states_aligned
 
+    # Convert 3D joints to continuous 6D rotations and compute consistent angular velocities
     states_df = pd.DataFrame(states, columns=opt.osim_dof_columns)
     states_df, pos_vec = gd.convert_addb_state_to_model_input(states_df, opt.joints_3d, sampling_rate)
 
@@ -101,6 +135,7 @@ def preprocess_trial_to_model_tensor(gd, opt, normalizer, ik_df, in_deg, height_
     assert opt.model_states_column_names == list(states_df.columns)
     converted = torch.tensor(states_df.values).float()
 
+    # Replace pelvis translations with 10 Hz low-pass filtered, height-normalized linear velocity
     pelvis_pos_loc = [opt.model_states_column_names.index(c) for c in ["pelvis_tx", "pelvis_ty", "pelvis_tz"]]
     body_center = gd.data_filter(converted[:, 0:3].numpy(), 10, opt.target_sampling_rate).astype(np.float32)
     vel_from_t = np.diff(body_center, axis=0) * opt.target_sampling_rate
@@ -142,7 +177,8 @@ def build_clean_windows(norm_pose, opt, col_loc_to_unmask, stride=50):
 
 
 def compute_metrics(pred_df, ik_gt_df, grf_gt_df, weight_kg, stance_thd_n=20.0):
-    bw_n = weight_kg * 9.81
+    """Compute bilateral GRF MAE (% BW), peak error, correlation, knee RMSE, velocity violations, and jerk."""
+    bw_n = weight_kg * 9.81  # Body weight in Newtons for % BW normalization
     L = min(len(pred_df), len(ik_gt_df), len(grf_gt_df))
     m = {}
 

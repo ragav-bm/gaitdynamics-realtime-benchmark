@@ -1,11 +1,14 @@
-# Central configuration for GaitDynamics evaluation experiments
+# Central configuration for GaitDynamics evaluation experiments.
+# All relative paths are resolved relative to this repository root (or overridden
+# via environment variables: GAITDYNAMICS_WORKSPACE, GAITDYNAMICS_REPO,
+# UHLRICH_RAW_DIR, UHLRICH_CLEAN_DIR).
 
 paths:
-  workspace: /home/robolab-1/workspaces/gaitDynamics
-  upstream_repo: /home/robolab-1/workspaces/gaitDynamics/seminar_gaitdiffusion
-  example_dir: /home/robolab-1/workspaces/gaitDynamics/seminar_gaitdiffusion/example_usage
-  raw_uhlrich_dir: /home/robolab-1/workspaces/gaitDynamics/datasets/original/uhlrich2023
-  clean_dataset_dir: /home/robolab-1/workspaces/gaitDynamics/datasets/modified/uhlrich2023_clean
+  workspace: ..
+  upstream_repo: ../seminar_gaitdiffusion
+  example_dir: ../seminar_gaitdiffusion/example_usage
+  raw_uhlrich_dir: ../datasets/original/uhlrich2023
+  clean_dataset_dir: ../datasets/modified/uhlrich2023_clean
   metrics_dir: results/metrics
   figures_dir: results/figures
 

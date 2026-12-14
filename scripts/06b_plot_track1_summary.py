@@ -1,4 +1,10 @@
-"""Plot Track 1 summary figure from saved JSON metrics."""
+"""Generate the combined Track 1 end-to-end speedup and quality-retention summary figure.
+
+Inputs:
+    results/metrics/step7_track1_summary.json, results/metrics/step7b_window_stride_summary.json.
+Outputs:
+    results/figures/step7_track1_overall_summary.png.
+"""
 import json
 import os
 import sys
@@ -15,6 +21,7 @@ import utils
 
 
 def main():
+    """Load Track 1A/1B JSON summaries and plot the 2-panel speedup and quality scorecard."""
     cfg = utils.load_config()
     metrics_dir = cfg["paths"]["metrics_dir"]
     figures_dir = cfg["paths"]["figures_dir"]

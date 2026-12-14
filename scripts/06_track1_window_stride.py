@@ -1,5 +1,10 @@
-"""Sweep sliding-window stride dt in {0.15, 0.30, 0.50, 0.75, 1.50} s on the 5.0 s
-treadmill walking trial for 50-step DDIM and 15-step DPM-Solver++(2M).
+"""Track 1B: Sweep sliding-window stride dt in {0.15, 0.30, 0.50, 0.75, 1.50} s on continuous walking.
+
+Inputs:
+    config.yaml, seminar_gaitdiffusion/example_usage/example_mot_complete_kinematics.mot (5.0 s walk), checkpoints.
+Outputs:
+    results/metrics/step7b_window_stride.csv, results/metrics/step7b_window_stride_summary.json,
+    results/figures/step7b_window_stride_tradeoff.png.
 """
 import importlib.util
 import json
@@ -112,6 +117,7 @@ def compute_stride_metrics(pred_df, ik_gt_df, in_deg_gt, ref_grf_df, weight_kg):
 
 
 def plot_stride_tradeoff(summary_rows, fig_path):
+    """Plot 3-panel runtime, knee RMSE, and boundary seam-jump tradeoffs across window strides."""
     df = pd.DataFrame(summary_rows)
     _fig, axes = plt.subplots(1, 3, figsize=(15, 4.5))
 
@@ -154,6 +160,7 @@ def plot_stride_tradeoff(summary_rows, fig_path):
 
 
 def main():
+    """Benchmark 50-DDIM and 15-DPM++(2M) across 5 window strides x 3 seeds on the 5.0 s walk."""
     cfg = utils.load_config()
     example_dir = cfg["paths"]["example_dir"]
     metrics_dir = cfg["paths"]["metrics_dir"]

@@ -1,6 +1,10 @@
 """Evaluate the 50-step DDIM baseline across all 160 trials (10 subjects, 5 task groups).
 
-Runs both complete kinematics (refinement only) and bilateral masked knees (50-step DDIM + refinement).
+Inputs:
+    datasets/modified/uhlrich2023_clean/ (manifest.csv, Mocap IK, 100 Hz GRF, .osim) and pretrained checkpoints.
+Outputs:
+    results/metrics/step6b_per_trial_metrics.csv, results/metrics/step6b_summary.json,
+    results/figures/step6b_group_comparison.png.
 """
 import json
 import os
@@ -16,18 +20,21 @@ import numpy as np
 import pandas as pd
 import torch
 
-WORKSPACE = "/home/robolab-1/workspaces/gaitDynamics"
-REPO_DIR = os.path.join(WORKSPACE, "seminar_gaitdiffusion")
-EXAMPLE_DIR = os.path.join(REPO_DIR, "example_usage")
-CLEAN_DIR = os.path.join(WORKSPACE, "datasets", "modified", "uhlrich2023_clean")
-METRICS_DIR = os.path.join(WORKSPACE, "experiments", "results", "metrics")
-FIGURES_DIR = os.path.join(WORKSPACE, "experiments", "results", "figures")
+EXP_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, EXP_ROOT)
+import utils
+
+CFG = utils.load_config()
+REPO_DIR = CFG["paths"]["upstream_repo"]
+EXAMPLE_DIR = CFG["paths"]["example_dir"]
+CLEAN_DIR = CFG["paths"]["clean_dataset_dir"]
+METRICS_DIR = CFG["paths"]["metrics_dir"]
+FIGURES_DIR = CFG["paths"]["figures_dir"]
 OUT_DIR = METRICS_DIR
-os.makedirs(METRICS_DIR, exist_ok=True)
-os.makedirs(FIGURES_DIR, exist_ok=True)
 
 
 def load_gait_dynamics_module():
+    """Import gait_dynamics.py definitions without invoking its interactive CLI."""
     gd_path = os.path.join(EXAMPLE_DIR, "gait_dynamics.py")
     with open(gd_path, "r") as f:
         src = f.read()
@@ -43,6 +50,7 @@ def load_gait_dynamics_module():
 
 
 def read_mot(path: str):
+    """Parse an OpenSim .mot file into (dataframe, in_degrees)."""
     in_deg = False
     with open(path, "r", errors="replace") as f:
         for idx, line in enumerate(f, 1):
@@ -136,6 +144,7 @@ def build_clean_windows(norm_pose, opt, col_loc_to_unmask, stride=50):
 
 def infer_trial(gd, opt, skel, refinement_model, diffusion_model, norm_pose, rot_mat, pos_vec,
                 height_m, weight_kg, mask_knees=False, stride=50):
+    """Run Stage 1 50-step DDIM inpainting (if knees masked) and Stage 2 force refinement on one trial."""
     col_loc_to_unmask = list(opt.kinematic_diffusion_col_loc)
     if mask_knees:
         for col in ["knee_angle_r", "knee_angle_r_vel", "knee_angle_l", "knee_angle_l_vel"]:
@@ -198,6 +207,7 @@ def infer_trial(gd, opt, skel, refinement_model, diffusion_model, norm_pose, rot
 
 
 def compute_metrics(pred_df, ik_gt_df, grf_gt_df, weight_kg):
+    """Compute bilateral GRF MAE (% BW), peak error, correlation, knee RMSE, velocity violations, and jerk."""
     bw_n = weight_kg * 9.81
     L = min(len(pred_df), len(ik_gt_df), len(grf_gt_df))
     m = {}
@@ -282,6 +292,7 @@ def benchmark_single_window_latency(opt, refinement_model, diffusion_model, n_ru
 
 
 def main():
+    """Benchmark GPU latency and evaluate all 160 trials under complete and masked-knee conditions."""
     os.chdir(EXAMPLE_DIR)
     gd = load_gait_dynamics_module()
 
@@ -352,6 +363,7 @@ def main():
 
     # Aggregate summary by task_group & condition
     def agg_block(df_sub):
+        """Aggregate mean and SD metrics over a subset of trials."""
         return {
             "n_trials": len(df_sub),
             "mean_vy_mae_bw_mean": round(float(df_sub["mean_vy_mae_bw"].mean()), 2),

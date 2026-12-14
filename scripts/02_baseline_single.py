@@ -1,4 +1,10 @@
-"""Single-trial 50-step DDIM baseline check on Uhlrich et al. 2023 (subject2/walking1)."""
+"""Single-trial 50-step DDIM baseline verification on Uhlrich et al. (2023) subject2/walking1.
+
+Inputs:
+    datasets/original/uhlrich2023/subject2/ (walking1 IK, 2000 Hz GRF, scaled .osim) and pretrained checkpoints.
+Outputs:
+    results/metrics/step6_metrics.json, results/figures/step6_subject2_walking1_baseline.png.
+"""
 import copy
 import json
 import os
@@ -14,15 +20,17 @@ import numpy as np
 import pandas as pd
 import torch
 
-WORKSPACE = "/home/robolab-1/workspaces/gaitDynamics"
-REPO_DIR = os.path.join(WORKSPACE, "seminar_gaitdiffusion")
-EXAMPLE_DIR = os.path.join(REPO_DIR, "example_usage")
-UHLRICH_DIR = os.path.join(WORKSPACE, "datasets", "original", "uhlrich2023")
-METRICS_DIR = os.path.join(WORKSPACE, "experiments", "results", "metrics")
-FIGURES_DIR = os.path.join(WORKSPACE, "experiments", "results", "figures")
+EXP_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, EXP_ROOT)
+import utils
+
+CFG = utils.load_config()
+REPO_DIR = CFG["paths"]["upstream_repo"]
+EXAMPLE_DIR = CFG["paths"]["example_dir"]
+UHLRICH_DIR = CFG["paths"]["raw_uhlrich_dir"]
+METRICS_DIR = CFG["paths"]["metrics_dir"]
+FIGURES_DIR = CFG["paths"]["figures_dir"]
 OUT_DIR = METRICS_DIR
-os.makedirs(METRICS_DIR, exist_ok=True)
-os.makedirs(FIGURES_DIR, exist_ok=True)
 
 
 def load_gait_dynamics_module():
@@ -46,6 +54,7 @@ def load_gait_dynamics_module():
 
 
 def read_mot(path):
+    """Read an OpenSim .mot file and return (header_lines, dataframe)."""
     with open(path, "r", errors="replace") as f:
         header_lines = []
         for idx, line in enumerate(f, 1):
@@ -60,6 +69,7 @@ def read_mot(path):
 
 
 def write_masked_mot(src_path, dst_path, drop_cols):
+    """Write a copy of an OpenSim .mot file with specified joint columns removed."""
     header_lines, df = read_mot(src_path)
     df_masked = df.drop(columns=[c for c in drop_cols if c in df.columns])
     new_header = []
@@ -74,6 +84,7 @@ def write_masked_mot(src_path, dst_path, drop_cols):
 
 
 def run_trial(gd, opt_base, refinement_model, diffusion_model, mot_path, osim_path, height_m, weight_kg, treadmill_speed=0.0):
+    """Run default GaitDynamics inference (optional 50-step DDIM + force refinement) and measure GPU latency."""
     opt = copy.deepcopy(opt_base)
     opt.file_paths = [mot_path]
     opt.subject_osim_model = osim_path
@@ -150,6 +161,7 @@ def run_trial(gd, opt_base, refinement_model, diffusion_model, mot_path, osim_pa
 
 
 def evaluate_against_gt(pred_df, ik_gt_df, grf_gt_df, weight_kg):
+    """Compare predicted kinematics and 3D GRFs against optical mocap and 2000 Hz force plates."""
     bw_n = weight_kg * 9.81
     t_pred = pred_df["time"].values
     valid_mask = ~np.isnan(pred_df["calcn_r_force_vy"].values)
@@ -197,6 +209,7 @@ def evaluate_against_gt(pred_df, ik_gt_df, grf_gt_df, weight_kg):
 
 
 def main():
+    """Run complete and masked-knee baseline checks on subject2/walking1 and save plot + metrics."""
     os.chdir(EXAMPLE_DIR)  # ensures Geometry/ and checkpoint paths resolve identically
     gd = load_gait_dynamics_module()
 
